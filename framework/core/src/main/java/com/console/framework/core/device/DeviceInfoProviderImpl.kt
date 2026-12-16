@@ -271,7 +271,7 @@ class DeviceInfoProviderImpl(
             val aom = context.getSystemService(AppOpsManager::class.java)
             if (aom != null) {
                 appOps["RUN_ANY_IN_BACKGROUND"] = checkOpNoThrowCompat(
-                    aom, AppOpsManager.OPSTR_RUN_ANY_IN_BACKGROUND
+                    aom, "android:run_any_in_background"
                 )
             }
         } catch (_: Throwable) {

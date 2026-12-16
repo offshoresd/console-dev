@@ -77,15 +77,18 @@ class ShizukuBackend(private val context: Context) : PrivilegedBackend {
 
     override suspend fun forceStop(packageName: String): OpResult = guarded {
         val p = ipm()
+        var handled = false
         if (p != null) {
             try {
                 callByName(p, "forceStopPackage", arrayOf(packageName, 0))
-                return@guarded
+                handled = true
             } catch (_: Throwable) {
             }
         }
-        val a = am() ?: throw IllegalStateException("shizuku unavailable")
-        callByName(a, "forceStopPackage", arrayOf(packageName, 0))
+        if (!handled) {
+            val a = am() ?: throw IllegalStateException("shizuku unavailable")
+            callByName(a, "forceStopPackage", arrayOf(packageName, 0))
+        }
     }
 
     override suspend fun uninstall(packageName: String, keepData: Boolean): OpResult = guarded {
