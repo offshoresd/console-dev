@@ -100,4 +100,14 @@
     <string name="console_module_floatingwindow">Floating window</string>
     <string name="console_module_timeterminal">Time Terminal</string>
     <string name="console_home_modules_section">Modules</string>
+    <string name="console_scan_title">Scan modules</string>
+    <string name="console_scan_done">Modules scanned</string>
+    <string name="console_module_disabled_hint">Long-press for settings</string>
+    <string name="console_detail_actions">Actions</string>
+    <string name="console_detail_open_ui">Open plugin UI</string>
+    <string name="console_detail_cache_clear">Clear cache</string>
+    <string name="console_detail_cache_cleared">Cache cleared</string>
+    <string name="console_detail_app_info">App info</string>
+    <string name="console_btn_reenable">Re-enable</string>
+    <string name="console_none">None</string>
 </resources>

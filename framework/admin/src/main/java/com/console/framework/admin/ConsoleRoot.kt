@@ -8,6 +8,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material.icons.filled.Refresh
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.nativeCanvas
@@ -154,6 +159,7 @@ fun ConsoleRoot(
     val showMessage: (String) -> Unit = { msg ->
         scope.launch { snackbarHostState.showSnackbar(msg) }
     }
+    val scanDoneMsg = stringResource(R.string.console_scan_done)
 
     BackHandler(enabled = route !is ConsoleRoute.Home) {
         route = ConsoleRoute.Home
@@ -204,6 +210,16 @@ fun ConsoleRoot(
                             val slot = (route as? ConsoleRoute.Module)?.let { moduleScreens[it.moduleId] }
                             if (slot != null) {
                                 slot.actions()
+                            } else if (route is ConsoleRoute.Home) {
+                                IconButton(onClick = {
+                                    onScanModules()
+                                    showMessage(scanDoneMsg)
+                                }) {
+                                    Icon(
+                                        Icons.Default.Refresh,
+                                        contentDescription = stringResource(R.string.console_scan_title),
+                                    )
+                                }
                             } else if (route !is ConsoleRoute.Settings) {
                                 IconButton(onClick = { route = ConsoleRoute.Settings }) {
                                     Icon(
@@ -284,24 +300,32 @@ private fun HomeScreen(
     val scope = rememberCoroutineScope()
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val failedMsg = stringResource(R.string.console_failed_generic)
+    val disabledHint = stringResource(R.string.console_module_disabled_hint)
     var rows by remember { mutableStateOf<List<ModuleRow>>(emptyList()) }
     var snap by remember { mutableStateOf<DeviceInfoSnapshot?>(null) }
 
+    // 模块状态 1s 刷新；设备快照 3s 刷新，降低高频轮询开销
     LaunchedEffect(Unit) {
         while (true) {
             try {
                 rows = core.registry.list(ModuleFilter(includeHidden = false)).map {
                     ModuleRow(it, core.registry.getState(it.id))
                 }
-                snap = try { core.deviceInfo.snapshot() } catch (_: Throwable) { null }
-            } catch (_: Throwable) {}
+            } catch (_: Throwable) {
+            }
             delay(1000L)
+        }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            snap = try { core.deviceInfo.snapshot() } catch (_: Throwable) { null }
+            delay(3000L)
         }
     }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 100.dp),
+        contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
         // ── 渐变 Header 卡片 ───────────────────────────────────────────────
@@ -313,10 +337,9 @@ private fun HomeScreen(
                         if (dark) ConsoleTokens.headerGradientDark()
                         else ConsoleTokens.headerGradientLight()
                     )
-                    .padding(horizontal = 20.dp, vertical = 20.dp),
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    // 后端状态行
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     val shi = snap?.shizuku
                     val dh  = snap?.dhizuku
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -333,16 +356,15 @@ private fun HomeScreen(
                             else stringResource(R.string.console_home_not_activated),
                         )
                     }
-                    // 模块环形统计 + 电池/内存指标
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        ModuleRingChart(rows = rows, modifier = Modifier.size(88.dp))
+                        ModuleRingChart(rows = rows, modifier = Modifier.size(72.dp))
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
                             val total   = rows.size
                             val running = rows.count { it.state == ModuleState.RUNNING }
@@ -353,12 +375,8 @@ private fun HomeScreen(
                             MiniStat("已禁用", disabled.toString(), warnColor())
                             MiniStat("合计",   total.toString(),   MaterialTheme.colorScheme.primary)
                         }
-                        // 电池 + 内存竖排
                         snap?.let { s ->
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 ArcGauge(
                                     value = s.battery.level / 100f,
                                     color = when {
@@ -368,7 +386,7 @@ private fun HomeScreen(
                                     },
                                     label = "${s.battery.level}%",
                                     sublabel = "电",
-                                    modifier = Modifier.size(52.dp),
+                                    modifier = Modifier.size(44.dp),
                                 )
                                 val memUsed = if (s.hardware.memTotal > 0)
                                     1f - s.hardware.memAvailable.toFloat() / s.hardware.memTotal else 0f
@@ -377,7 +395,7 @@ private fun HomeScreen(
                                     color = accentColor(),
                                     label = "${(memUsed * 100).toInt()}%",
                                     sublabel = "RAM",
-                                    modifier = Modifier.size(52.dp),
+                                    modifier = Modifier.size(44.dp),
                                 )
                             }
                         }
@@ -460,48 +478,71 @@ private fun HomeScreen(
 
         items(rows, key = { it.manifest.id }) { row ->
             val m = row.manifest
+            val isDisabled = row.state == ModuleState.DISABLED || row.state == ModuleState.REMOVED
+            val isRunning = row.state == ModuleState.RUNNING
             var pressed by remember { mutableStateOf(false) }
             val scale by animateFloatAsState(if (pressed) 0.97f else 1f,
                 spring(Spring.DampingRatioMediumBouncy), label = "card_scale")
+            val cardAlpha by animateFloatAsState(if (isDisabled) 0.55f else 1f, label = "card_alpha")
+
             Card(
                 modifier = Modifier.fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp)
-                    .graphicsLayer { scaleX = scale; scaleY = scale },
+                    .graphicsLayer { scaleX = scale; scaleY = scale; alpha = cardAlpha },
                 shape = RoundedCornerShape(12.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(1.dp),
-                onClick = {
-                    pressed = true
-                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                    onOpenDetail(m.id)
-                },
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(androidx.compose.foundation.layout.IntrinsicSize.Min)
+                        .pointerInput(m.id, row.state) {
+                            detectTapGestures(
+                                onTap = {
+                                    pressed = true
+                                    haptic.performHapticFeedback(
+                                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                    if (isDisabled) showMessage(disabledHint) else onOpenModule(m.id)
+                                },
+                                onLongPress = {
+                                    haptic.performHapticFeedback(
+                                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                    onOpenDetail(m.id)
+                                },
+                            )
+                        },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // 左侧状态色条
                     Box(
-                        Modifier.width(4.dp).height(64.dp)
-                            .background(stateColor(row.state))
+                        Modifier.width(5.dp).fillMaxHeight()
+                            .background(
+                                if (isDisabled) MaterialTheme.colorScheme.outlineVariant
+                                else stateColor(row.state)
+                            )
                     )
                     // 模块图标
                     Box(
                         modifier = Modifier.padding(start = 12.dp)
                             .size(40.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.primaryContainer),
+                            .background(
+                                if (isDisabled) MaterialTheme.colorScheme.surfaceVariant
+                                else MaterialTheme.colorScheme.primaryContainer
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             m.name.take(1).uppercase(),
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = if (isDisabled) MaterialTheme.colorScheme.onSurfaceVariant
+                                    else MaterialTheme.colorScheme.onPrimaryContainer,
                             fontWeight = FontWeight.Bold,
                             fontSize = 16.sp,
                         )
                     }
                     Column(
-                        modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
                         Row(
@@ -518,37 +559,28 @@ private fun HomeScreen(
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        if (isDisabled) {
+                            Text(
+                                disabledHint,
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            )
+                        }
                     }
-                    // 快捷操作按钮
-                    val action: Pair<String, suspend () -> String?>? = when (row.state) {
-                        ModuleState.RUNNING ->
-                            stringResource(R.string.console_btn_stop) to {
-                                val r = core.stop(m.id); if (r is StopResult.Stopped) null else failedMsg
-                            }
-                        ModuleState.ENABLED, ModuleState.STOPPED ->
-                            stringResource(R.string.console_btn_start) to {
-                                val r = core.start(m.id); if (r is StartResult.Started) null else failedMsg
-                            }
-                        ModuleState.DISABLED ->
-                            stringResource(R.string.console_btn_enable) to {
-                                if (core.enable(m.id)) null else failedMsg
-                            }
-                        else -> null
-                    }
-                    if (action != null) {
+                    // 运行中：右侧停止按钮
+                    if (isRunning) {
                         FilledTonalButton(
                             onClick = {
-                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                                scope.launch {
-                                    val err = action.second()
-                                    if (err != null) showMessage(err)
-                                }
+                                haptic.performHapticFeedback(
+                                    androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                scope.launch { core.stop(m.id) }
                             },
                             modifier = Modifier.padding(end = 12.dp),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                             shape = RoundedCornerShape(8.dp),
                         ) {
-                            Text(action.first, style = MaterialTheme.typography.labelSmall)
+                            Text(stringResource(R.string.console_btn_stop),
+                                style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
@@ -647,12 +679,14 @@ private fun ModuleDetailScreen(
     showMessage: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val startedMsg = stringResource(R.string.console_running_success)
     val stoppedMsg = stringResource(R.string.console_stopped_success)
     val disabledMsg = stringResource(R.string.console_disabled_success)
     val uninstalledMsg = stringResource(R.string.console_uninstalled_success)
     val failedMsg = stringResource(R.string.console_failed_generic)
+    val cacheClearedMsg = stringResource(R.string.console_detail_cache_cleared)
     var manifest by remember { mutableStateOf<ModuleManifest?>(null) }
     var state by remember { mutableStateOf(ModuleState.UNKNOWN) }
     var granted by remember { mutableStateOf<Set<Capability>>(emptySet()) }
@@ -673,7 +707,7 @@ private fun ModuleDetailScreen(
                 reload()
             } catch (_: Throwable) {
             }
-            delay(1000L)
+            delay(1500L)
         }
     }
 
@@ -692,6 +726,23 @@ private fun ModuleDetailScreen(
         }
     }
 
+    fun clearCache() {
+        scope.launch {
+            busy = true
+            try {
+                withContext(Dispatchers.IO) {
+                    File(core.appContext.filesDir, "modules/$moduleId/data/cache").deleteRecursively()
+                    File(core.appContext.cacheDir, "modules/$moduleId").deleteRecursively()
+                }
+                showMessage(cacheClearedMsg)
+            } catch (_: Throwable) {
+                showMessage(failedMsg)
+            } finally {
+                busy = false
+            }
+        }
+    }
+
     fun exportData(): Boolean {
         return try {
             val src = File(core.modulesDir, "$moduleId/data")
@@ -705,158 +756,233 @@ private fun ModuleDetailScreen(
         }
     }
 
+    fun openSystemAppInfo() {
+        try {
+            val pkg = manifest?.packageName ?: return
+            context.startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                    .setData(Uri.fromParts("package", pkg, null))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (_: Throwable) {
+            showMessage(failedMsg)
+        }
+    }
+
     val m = manifest
+    if (m == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(stringResource(R.string.console_home_loading))
+        }
+        return
+    }
+
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (m == null) {
-            Text(stringResource(R.string.console_home_loading))
-            return@Column
+        // ── 模块身份卡 ─────────────────────────────────────────────────
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(2.dp),
+        ) {
+            Column(Modifier.fillMaxWidth()) {
+                Box(Modifier.fillMaxWidth().height(5.dp).background(stateColor(state)))
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Box(
+                        Modifier.size(52.dp).clip(RoundedCornerShape(14.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            m.name.take(1).uppercase(),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 22.sp,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(m.name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                        StatusChip(stateColor(state), stateLabel(state))
+                    }
+                }
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                Column(
+                    Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    DetailInfoRow("包名", m.packageName, mono = true)
+                    DetailInfoRow("版本", "v${m.version}")
+                    DetailInfoRow("运行时", m.runtime.wire)
+                    DetailInfoRow("ID", m.id, mono = true)
+                    if (m.runtime == ModuleRuntimeType.SHADOW) {
+                        DetailInfoRow("信任级别", stringResource(R.string.console_detail_trusted), warn = true)
+                    }
+                    if (m.runtime == ModuleRuntimeType.BUILTIN) {
+                        DetailInfoRow("说明", stringResource(R.string.console_detail_builtin_note))
+                    }
+                }
+            }
         }
-        Card {
-            Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                Text(m.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    m.packageName,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(4.dp))
-                StatusLabel(stateColor(state), stateLabel(state))
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text(
-                        "${stringResource(R.string.console_detail_version)} ${m.version}",
-                        fontSize = 12.sp,
+
+        // ── 操作区 ─────────────────────────────────────────────────────
+        Card(
+            shape = RoundedCornerShape(12.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(1.dp),
+        ) {
+            Column(
+                Modifier.fillMaxWidth().padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SectionHeader(stringResource(R.string.console_detail_actions))
+                when (state) {
+                    ModuleState.RUNNING -> PrimaryButton(
+                        text = stringResource(R.string.console_btn_stop),
+                        loading = busy,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            haptic.performHapticFeedback(
+                                androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                            run {
+                                val r = core.stop(moduleId)
+                                if (r is StopResult.Stopped) stoppedMsg else failedMsg
+                            }
+                        },
                     )
-                    Text(
-                        "${stringResource(R.string.console_detail_runtime)} ${m.runtime.wire}",
-                        fontSize = 12.sp,
+                    ModuleState.DISABLED -> PrimaryButton(
+                        text = stringResource(R.string.console_btn_reenable),
+                        loading = busy,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            run {
+                                if (core.enable(moduleId)) {
+                                    val r = core.start(moduleId)
+                                    if (r is StartResult.Started) startedMsg else failedMsg
+                                } else failedMsg
+                            }
+                        },
+                    )
+                    ModuleState.ENABLED, ModuleState.STOPPED,
+                    ModuleState.VERIFIED, ModuleState.INSTALLED -> PrimaryButton(
+                        text = stringResource(R.string.console_btn_start),
+                        loading = busy,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            haptic.performHapticFeedback(
+                                androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                            run {
+                                val r = core.start(moduleId)
+                                if (r is StartResult.Started) startedMsg else failedMsg
+                            }
+                        },
+                    )
+                    else -> Unit
+                }
+                if (state != ModuleState.DISABLED && state != ModuleState.UNKNOWN) {
+                    SecondaryButton(
+                        text = stringResource(R.string.console_detail_open_ui),
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !busy,
+                        onClick = { onOpenModule(moduleId) },
                     )
                 }
-                if (m.runtime == ModuleRuntimeType.SHADOW) {
-                    Text(
-                        stringResource(R.string.console_detail_trusted),
-                        fontSize = 12.sp,
-                        color = warnColor(),
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (state == ModuleState.RUNNING || state == ModuleState.ENABLED || state == ModuleState.STOPPED) {
+                        SecondaryButton(
+                            text = stringResource(R.string.console_btn_disable),
+                            modifier = Modifier.weight(1f),
+                            enabled = !busy,
+                            onClick = { showDisableConfirm = true },
+                        )
+                    }
+                    SecondaryButton(
+                        text = stringResource(R.string.console_detail_cache_clear),
+                        modifier = Modifier.weight(1f),
+                        enabled = !busy,
+                        onClick = { clearCache() },
                     )
                 }
-                if (m.runtime == ModuleRuntimeType.BUILTIN) {
-                    Text(
-                        stringResource(R.string.console_detail_builtin_note),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                if (m.runtime == ModuleRuntimeType.EXTERNAL_APK) {
+                    DangerButton(
+                        text = stringResource(R.string.console_detail_app_info),
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !busy,
+                        onClick = { openSystemAppInfo() },
+                    )
+                } else if (m.runtime != ModuleRuntimeType.BUILTIN && state != ModuleState.UNINSTALLING) {
+                    DangerButton(
+                        text = stringResource(R.string.console_btn_uninstall),
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !busy,
+                        onClick = { showUninstall = true },
                     )
                 }
             }
         }
 
-        Card {
-            Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                Text(
-                    stringResource(R.string.console_detail_capabilities),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                for (c in m.capabilities) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(c.id, fontFamily = FontFamily.Monospace, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        // ── 能力与权限 ─────────────────────────────────────────────────
+        Card(
+            shape = RoundedCornerShape(12.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(1.dp),
+        ) {
+            Column(
+                Modifier.fillMaxWidth().padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                SectionHeader(stringResource(R.string.console_detail_capabilities))
+                if (m.capabilities.isEmpty()) {
+                    Text(
+                        stringResource(R.string.console_none),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    m.capabilities.forEach { c ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                Modifier.size(6.dp).clip(RoundedCornerShape(2.dp))
+                                    .background(if (c in granted) successColor() else errorColor())
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                c.id,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 13.sp,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                if (c in granted) stringResource(R.string.console_detail_granted)
+                                else stringResource(R.string.console_detail_denied),
+                                fontSize = 12.sp,
+                                color = if (c in granted) successColor() else errorColor(),
+                            )
+                        }
+                    }
+                }
+                if (m.permissions.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    SectionHeader(stringResource(R.string.console_detail_permissions))
+                    m.permissions.forEach { perm ->
                         Text(
-                            if (c in granted) stringResource(R.string.console_detail_granted)
-                            else stringResource(R.string.console_detail_denied),
-                            fontSize = 12.sp,
-                            color = if (c in granted) successColor() else errorColor(),
+                            perm,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 1.dp),
                         )
                     }
                 }
-                if (m.capabilities.isEmpty()) {
-                    Text("—", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    stringResource(R.string.console_detail_permissions),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                for (p in m.permissions) {
-                    Text(
-                        p,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 12.sp,
-                        modifier = Modifier.padding(vertical = 2.dp),
-                    )
-                }
-                if (m.permissions.isEmpty()) {
-                    Text("—", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
             }
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            when (state) {
-                ModuleState.RUNNING -> ConsoleButton(
-                    text = stringResource(R.string.console_btn_stop),
-                    loading = busy,
-                    onClick = {
-                        run {
-                            val r = core.stop(moduleId)
-                            if (r is StopResult.Stopped) stoppedMsg else failedMsg
-                        }
-                    },
-                )
-                ModuleState.ENABLED, ModuleState.STOPPED -> ConsoleButton(
-                    text = stringResource(R.string.console_btn_start),
-                    loading = busy,
-                    onClick = {
-                        run {
-                            val r = core.start(moduleId)
-                            if (r is StartResult.Started) startedMsg else failedMsg
-                        }
-                    },
-                )
-                ModuleState.DISABLED -> ConsoleButton(
-                    text = stringResource(R.string.console_btn_enable),
-                    onClick = { run { if (core.enable(moduleId)) null else failedMsg } },
-                )
-                else -> Unit
-            }
-            if (state == ModuleState.RUNNING || state == ModuleState.ENABLED || state == ModuleState.STOPPED) {
-                ConsoleButton(
-                    text = stringResource(R.string.console_btn_disable),
-                    filled = false,
-                    enabled = !busy,
-                    onClick = { showDisableConfirm = true },
-                )
-            }
-            if (m.runtime != ModuleRuntimeType.BUILTIN && state != ModuleState.UNINSTALLING) {
-                ConsoleButton(
-                    text = stringResource(R.string.console_btn_uninstall),
-                    filled = false,
-                    enabled = !busy,
-                    onClick = { showUninstall = true },
-                )
-            }
-        }
-
-        val hasScreen = moduleId in setOf("deviceinfo", "notifyshortcut", "floatingwindow", "timeterminal")
-        if (hasScreen && (state == ModuleState.ENABLED || state == ModuleState.RUNNING)) {
-            val screenName = when (moduleId) {
-                "deviceinfo" -> stringResource(R.string.console_module_deviceinfo)
-                "notifyshortcut" -> stringResource(R.string.console_module_notifyshortcut)
-                "floatingwindow" -> stringResource(R.string.console_module_floatingwindow)
-                "timeterminal" -> stringResource(R.string.console_module_timeterminal)
-                else -> moduleId
-            }
-            ConsoleButton(
-                text = screenName,
-                filled = false,
-                onClick = { onOpenModule(moduleId) },
-            )
         }
     }
 
@@ -864,7 +990,7 @@ private fun ModuleDetailScreen(
         AlertDialog(
             onDismissRequest = { showDisableConfirm = false },
             title = { Text(stringResource(R.string.console_disable_title)) },
-            text = { Text(stringResource(R.string.console_btn_disable) + " " + moduleId) },
+            text = { Text(stringResource(R.string.console_btn_disable) + " " + m.name) },
             confirmButton = {
                 TextButton(onClick = {
                     showDisableConfirm = false
@@ -920,6 +1046,28 @@ private fun ModuleDetailScreen(
             },
             confirmButton = {},
             dismissButton = {},
+        )
+    }
+}
+
+@Composable
+private fun DetailInfoRow(label: String, value: String, mono: Boolean = false, warn: Boolean = false) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(72.dp),
+        )
+        Text(
+            value,
+            style = if (mono) MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
+                    else MaterialTheme.typography.bodySmall,
+            color = if (warn) warnColor() else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
         )
     }
 }

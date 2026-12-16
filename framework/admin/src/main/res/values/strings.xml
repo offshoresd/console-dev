@@ -100,4 +100,14 @@
     <string name="console_module_floatingwindow">悬浮窗口</string>
     <string name="console_module_timeterminal">时间终端</string>
     <string name="console_home_modules_section">模块</string>
+    <string name="console_scan_title">扫描模块</string>
+    <string name="console_scan_done">已扫描模块</string>
+    <string name="console_module_disabled_hint">长按进入属性页</string>
+    <string name="console_detail_actions">操作</string>
+    <string name="console_detail_open_ui">打开插件界面</string>
+    <string name="console_detail_cache_clear">清理缓存</string>
+    <string name="console_detail_cache_cleared">缓存已清理</string>
+    <string name="console_detail_app_info">应用信息</string>
+    <string name="console_btn_reenable">重新启用</string>
+    <string name="console_none">无</string>
 </resources>
