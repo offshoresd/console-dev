@@ -8,4 +8,13 @@
     <string name="applauncher_launch_failed">启动失败</string>
     <string name="applauncher_app_info">应用信息</string>
     <string name="applauncher_refresh">刷新</string>
+    <string name="applauncher_shortcut_add">快捷方式</string>
+    <string name="applauncher_pkg_hint">输入目标应用的包名，将读取其图标和名称，生成桌面快捷方式。</string>
+    <string name="applauncher_pkg_invalid">包名格式不正确</string>
+    <string name="applauncher_pkg_missing">未找到该应用或应用没有启动入口</string>
+    <string name="applauncher_pin_requested">已请求添加桌面快捷方式</string>
+    <string name="applauncher_pin_failed">创建快捷方式失败</string>
+    <string name="applauncher_pin_unsupported">当前桌面不支持添加快捷方式</string>
+    <string name="applauncher_pin_confirm">生成</string>
+    <string name="applauncher_cancel">取消</string>
 </resources>

@@ -111,7 +111,7 @@ html[data-cols="2"] .cards .card{min-width:0}
 .card-top{display:flex;align-items:flex-start;gap:8px}
 .card-title{font-size:.78rem;font-weight:600;letter-spacing:.08em;color:var(--on-surface-variant);flex:1;min-width:0}
 .card-actions{display:flex;gap:2px;flex:none}
-.mini-btn{width:32px;height:32px;border:none;background:transparent;color:var(--on-surface-variant);border-radius:9px;display:grid;place-items:center;cursor:pointer;position:relative}
+.mini-btn{width:40px;height:40px;border:none;background:transparent;color:var(--on-surface-variant);border-radius:9px;display:grid;place-items:center;cursor:pointer;position:relative}
 .mini-btn::after{content:"";position:absolute;inset:-7px}
 .mini-btn:active{background:var(--surface-container-highest)}
 .card-val{font-family:var(--mono);font-size:1.18rem;font-weight:600;line-height:1.3;color:var(--on-surface);word-break:break-all;font-variant-numeric:tabular-nums}
@@ -163,16 +163,15 @@ html[data-cols="2"] .cards .card{min-width:0}
 #fs .fs-actions{display:flex;gap:10px;margin-top:18px}
 #fs .fs-actions .toolbtn{flex:1}
 /* ============ 设置面板 ============ */
-#backdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;opacity:0;pointer-events:none;transition:opacity .3s;backdrop-filter:blur(2px)}
+#backdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;opacity:0;pointer-events:none;transition:opacity .25s}
 #backdrop.show{opacity:1;pointer-events:auto}
-.sheet{position:fixed;left:0;right:0;bottom:0;z-index:110;background:var(--surface-container);border-radius:28px 28px 0 0;max-height:90dvh;display:flex;flex-direction:column;
-  transform:translateY(calc(100% + 28px));transition:transform .34s var(--ease);box-shadow:0 -8px 40px rgba(0,0,0,.35)}
-.sheet.open{transform:translateY(0)}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:110;background:var(--surface-container);border-radius:28px 28px 0 0;max-height:86vh;display:none;flex-direction:column;box-shadow:0 -8px 40px rgba(0,0,0,.35);overflow:hidden}
+.sheet.open{display:flex}
 .sheet .grip{width:36px;height:4px;border-radius:2px;background:var(--outline-variant);margin:10px auto 4px;flex:none}
 .sheet-head{display:flex;align-items:center;gap:8px;padding:8px 18px 10px;flex:none}
 .sheet-head h2{font-size:1.1rem;font-weight:700}
 .sheet-head .ibtn{margin-left:auto}
-.sheet-body{overflow-y:auto;padding:4px 18px calc(env(safe-area-inset-bottom,0px) + 24px);flex:1;-webkit-user-select:text;user-select:text}
+.sheet-body{overflow-y:auto;padding:4px 18px calc(env(safe-area-inset-bottom,0px) + 24px);flex:1;min-height:0;-webkit-user-select:text;user-select:text}
 .sec{margin:16px 0}
 .sec h4{font-size:.74rem;font-weight:700;letter-spacing:.16em;color:var(--primary);margin-bottom:10px;display:flex;align-items:center;gap:8px}
 .sec h4::after{content:"";flex:1;height:1px;background:var(--outline-variant)}
@@ -207,6 +206,10 @@ input[type=range]{accent-color:var(--primary);width:140px;height:32px}
 .cm-mv{display:flex;gap:2px}
 .data-actions{display:flex;flex-direction:column;gap:8px}
 .data-actions .toolbtn{width:100%;justify-content:center;display:flex;align-items:center;gap:8px;border-radius:12px}
+.cm-tools{display:flex;gap:8px;margin-bottom:8px}
+.cm-tools .toolbtn{flex:1;justify-content:center;display:flex;align-items:center;height:36px}
+.cm-idx{font-family:var(--mono);font-size:.62rem;color:var(--outline);width:16px;text-align:right;flex:none}
+
 .hint-box{background:var(--surface-container-high);border-radius:12px;padding:12px;font-size:.78rem;color:var(--on-surface-variant);line-height:1.7}
 .hint-box b{color:var(--on-surface)}
 /* ============ 引导条 ============ */
@@ -227,6 +230,7 @@ input[type=range]{accent-color:var(--primary);width:140px;height:32px}
   <div class="logo" id="appLogo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8.5"/><path d="M12 13V8"/><path d="M12 13l4 2.6"/></svg></div>
   <div class="tt">时间终端<small>TIME TERMINAL</small></div>
   <div class="live" id="liveDot"><span class="dot"></span><span id="liveLabel">SYNC</span></div>
+  <button class="ibtn" id="btnCards" title="卡片显示与排序"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
   <button class="ibtn" id="btnCopyAll" title="复制全部"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5.2L12 13.5 3 8.2 12 3z"/><path d="M3 12.5l9 5.2 9-5.2"/></svg></button>
   <button class="ibtn" id="btnSettings" title="设置"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h9M17 17h3"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="17" r="2"/></svg></button>
 </header>
@@ -267,6 +271,14 @@ input[type=range]{accent-color:var(--primary);width:140px;height:32px}
   <div class="grip"></div>
   <div class="sheet-head"><h2>设置</h2><button class="ibtn" id="sheetClose"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="sheet-body" id="sheetBody">
+    <section class="sec" id="cardSec">
+      <h4>卡片显示与排序</h4>
+      <div class="cm-tools">
+        <button class="toolbtn ghost" id="btnShowAll">全部显示</button>
+        <button class="toolbtn ghost" id="btnResetOrder">恢复默认顺序</button>
+      </div>
+      <div class="card-manage" id="cardManage"></div>
+    </section>
     <section class="sec">
       <h4>外观</h4>
       <div class="set-row"><div><div class="lbl">主题模式</div><div class="sub">跟随系统 / 亮色 / 暗色</div></div><div class="seg" id="segMode"></div></div>
@@ -288,10 +300,6 @@ input[type=range]{accent-color:var(--primary);width:140px;height:32px}
       <div class="set-row"><div><div class="lbl">触感反馈</div><div class="sub">复制时震动</div></div><label class="switch"><input type="checkbox" id="swHaptic"><span class="tr"></span><span class="th"></span></label></div>
       <div class="set-row"><div><div class="lbl">复制提示</div><div class="sub">底部 Snackbar</div></div><label class="switch"><input type="checkbox" id="swSnack"><span class="tr"></span><span class="th"></span></label></div>
       <div class="set-row"><div><div class="lbl">刷新频率</div><div class="sub">帧级最高耗电，暂停最省</div></div><div class="seg" id="segRefresh"></div></div>
-    </section>
-    <section class="sec">
-      <h4>卡片管理</h4>
-      <div class="card-manage" id="cardManage"></div>
     </section>
     <section class="sec">
       <h4>世界时钟城市</h4>
@@ -944,16 +952,18 @@ function buildSettingsUI(){
   const ap=$('#accentPicks');
   ap.innerHTML=ACCENTS.map(a=>'<button class="cpick'+(S.accent===a?' on':'')+'" data-a="'+a+'" style="background:'+(a||SCHEMES[S.scheme].dark.a)+'">'+(S.accent===a?'<span class="ck"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 7"/></svg></span>':'')+'</button>').join('');
   $$('.cpick',ap).forEach(b=>b.addEventListener('click',()=>{S.accent=b.dataset.a;applyTheme();saveS();buildSettingsUI();}));
-  /* 卡片管理 */
+  /* 卡片管理：显示/隐藏 + 排序 */
   const cm=$('#cardManage');cm.innerHTML='';
-  for(const id of cardOrder()){
+  cardOrder().forEach((id, idx)=>{
     const r=REG_ID[id];
     const row=document.createElement('div');row.className='cm-row';
-    row.innerHTML='<span class="cm-cat">'+CATS[r.cat]+'</span><span class="cm-name">'+r.title+'</span><span class="cm-mv"><button class="mini-btn" data-mv="up" data-id="'+id+'" title="上移">'+ic('up',14)+'</button><button class="mini-btn" data-mv="down" data-id="'+id+'" title="下移">'+ic('down',14)+'</button></span><label class="switch"><input type="checkbox" data-sw="'+id+'" '+(cardEnabled(id)?'checked':'')+'><span class="tr"></span><span class="th"></span></label>';
+    row.innerHTML='<span class="cm-idx">'+(idx+1)+'</span><span class="cm-cat">'+CATS[r.cat]+'</span><span class="cm-name">'+r.title+'</span><span class="cm-mv"><button class="mini-btn" data-mv="up" data-id="'+id+'" title="上移">'+ic('up',14)+'</button><button class="mini-btn" data-mv="down" data-id="'+id+'" title="下移">'+ic('down',14)+'</button></span><label class="switch"><input type="checkbox" data-sw="'+id+'" '+(cardEnabled(id)?'checked':'')+'><span class="tr"></span><span class="th"></span></label>';
     cm.appendChild(row);
-  }
+  });
   $$('[data-mv]',cm).forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();const list=cardOrder();const i=list.indexOf(b.dataset.id);const j=b.dataset.mv==='up'?i-1:i+1;if(j<0||j>=list.length)return;[list[i],list[j]]=[list[j],list[i]];setOrder(list);buildSettingsUI();buildCards();}));
   $$('[data-sw]',cm).forEach(cb=>cb.addEventListener('change',()=>{S.cards[cb.dataset.sw]=cb.checked;if(cb.checked)delete S.cards[cb.dataset.sw];saveS();buildCards();}));
+  const showAll=$('#btnShowAll');if(showAll)showAll.onclick=()=>{S.cards={};saveS();buildSettingsUI();buildCards();};
+  const resetOrder=$('#btnResetOrder');if(resetOrder)resetOrder.onclick=()=>{S.cardOrder=REGISTRY.map(r=>r.id);saveS();buildSettingsUI();buildCards();};
   /* 城市管理 */
   const cm2=$('#cityManage');cm2.innerHTML='';
   for(const [tz,name] of Object.entries(CITY_LIST)){
@@ -1012,7 +1022,18 @@ $('#fsLines').addEventListener('click',e=>{
 });
 /* 设置面板开关 */
 const sheet=$('#sheet');
-$('#btnSettings').addEventListener('click',()=>{sheet.classList.add('open');$('#backdrop').classList.add('show');buildSettingsUI();});
+function openSettings(scrollCard){
+  sheet.classList.add('open');
+  $('#backdrop').classList.add('show');
+  try{buildSettingsUI();}
+  catch(err){
+    const body=$('#sheetBody');
+    if(body)body.innerHTML='<div class="hint-box">设置面板加载失败：'+String(err&&err.message||err)+'</div>';
+  }
+  if(scrollCard){const sec=$('#cardSec');if(sec&&sec.scrollIntoView)try{sec.scrollIntoView({block:'start'});}catch(ignore){}}
+}
+$('#btnSettings').addEventListener('click',()=>openSettings(false));
+$('#btnCards').addEventListener('click',()=>openSettings(true));
 $('#sheetClose').addEventListener('click',()=>{sheet.classList.remove('open');$('#backdrop').classList.remove('show');});
 $('#backdrop').addEventListener('click',()=>{sheet.classList.remove('open');$('#backdrop').classList.remove('show');});
 /* 工具按钮（事件委托，一次绑定） */
@@ -1067,8 +1088,13 @@ const onDark=()=>{if(S.mode==='auto')applyTheme();};
 if(darkMql.addEventListener)darkMql.addEventListener('change',onDark);else if(darkMql.addListener)darkMql.addListener(onDark);
 /* ================= 启动 ================= */
 loadS();
-if(!S.onboarded){$('#onboard').classList.add('show');}
-applyTheme();buildSettingsUI();buildCards();cdPresetBuild();tick();schedule();
+try{if(!S.onboarded){$('#onboard').classList.add('show');}}catch(e){}
+try{applyTheme();}catch(e){console.error('applyTheme',e);}
+try{buildSettingsUI();}catch(e){console.error('buildSettingsUI',e);}
+try{buildCards();}catch(e){console.error('buildCards',e);}
+try{cdPresetBuild();}catch(e){console.error('cdPresetBuild',e);}
+try{tick();}catch(e){console.error('tick',e);}
+try{schedule();}catch(e){console.error('schedule',e);}
 </script>
 
 <script>

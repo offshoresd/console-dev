@@ -1,6 +1,12 @@
 package com.console.module.applauncher
 
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
+import java.security.MessageDigest
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
@@ -53,6 +59,69 @@ fun AppLauncherScreen(modifier: Modifier = Modifier) {
     var launching by remember { mutableStateOf<String?>(null) }
     val launchFailMsg = stringResource(R.string.applauncher_launch_failed)
     val recentList = remember { mutableStateListOf<String>() }
+
+    // 手动输入包名 -> 生成桌面快捷方式
+    var showPkgDialog by remember { mutableStateOf(false) }
+    var pkgInput by remember { mutableStateOf("") }
+    var pkgError by remember { mutableStateOf<String?>(null) }
+    var pinBusy by remember { mutableStateOf(false) }
+    val pinOkMsg = stringResource(R.string.applauncher_pin_requested)
+    val pinFailMsg = stringResource(R.string.applauncher_pin_failed)
+    val pinUnsupportedMsg = stringResource(R.string.applauncher_pin_unsupported)
+    val pkgInvalidMsg = stringResource(R.string.applauncher_pkg_invalid)
+    val pkgMissingMsg = stringResource(R.string.applauncher_pkg_missing)
+
+    fun pinByPackage(raw: String) {
+        val pkg = raw.trim()
+        val pattern = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+$")
+        if (!pattern.matches(pkg)) { pkgError = pkgInvalidMsg; return }
+        if (pinBusy) return
+        if (!ShortcutManagerCompat.isRequestPinShortcutSupported(context)) {
+            scope.launch { snackbar.showSnackbar(pinUnsupportedMsg) }
+            return
+        }
+        val pm = context.packageManager
+        val launchIntent = pm.getLaunchIntentForPackage(pkg)
+        if (launchIntent == null) { pkgError = pkgMissingMsg; return }
+        pkgError = null
+        pinBusy = true
+        scope.launch {
+            var ok = false
+            try {
+                val label = try {
+                    pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+                } catch (_: Exception) { pkg }
+                val id = "custom_" + MessageDigest.getInstance("SHA-256")
+                    .digest(pkg.toByteArray()).joinToString("") { "%02x".format(it) }.take(16)
+                val iconDrawable = try { pm.getApplicationIcon(pkg) } catch (_: Exception) { null }
+                val bitmap = iconDrawable?.let { d ->
+                    val bmp = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+                    val canvas = Canvas(bmp)
+                    d.setBounds(0, 0, 96, 96)
+                    d.draw(canvas)
+                    bmp
+                }
+                val intent = Intent(launchIntent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                val info = ShortcutInfoCompat.Builder(context, id)
+                    .setShortLabel(label.take(40))
+                    .setIntent(intent)
+                    .apply { if (bitmap != null) setIcon(IconCompat.createWithBitmap(bitmap)) }
+                    .build()
+                ok = ShortcutManagerCompat.requestPinShortcut(context, info, null)
+            } catch (_: Exception) {
+                ok = false
+            } finally {
+                pinBusy = false
+            }
+            if (ok) {
+                snackbar.showSnackbar(pinOkMsg)
+                showPkgDialog = false
+                pkgInput = ""
+            } else {
+                snackbar.showSnackbar(pinFailMsg)
+            }
+        }
+    }
 
     suspend fun loadApps() {
         val pm = context.packageManager
@@ -119,7 +188,17 @@ fun AppLauncherScreen(modifier: Modifier = Modifier) {
     var pullOffset by remember { mutableFloatStateOf(0f) }
     val PULL_THRESHOLD = 160f
 
-    Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { pad ->
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { showPkgDialog = true },
+                icon = { Icon(Icons.Default.Add, null) },
+                text = { Text(stringResource(R.string.applauncher_shortcut_add)) },
+                expanded = true,
+            )
+        },
+    ) { pad ->
         Box(modifier.fillMaxSize().padding(pad)) {
             Column(Modifier.fillMaxSize()) {
                 // ── 刷新指示器 ───────────────────────────────────────────────
@@ -216,7 +295,7 @@ fun AppLauncherScreen(modifier: Modifier = Modifier) {
                             modifier = Modifier.fillMaxSize().pointerInput(Unit) {
                                 detectTapGestures() // absorb taps outside items
                             },
-                            contentPadding = PaddingValues(12.dp),
+                            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 96.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
@@ -240,7 +319,45 @@ fun AppLauncherScreen(modifier: Modifier = Modifier) {
             }
         }
     }
+
+    if (showPkgDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!pinBusy) showPkgDialog = false },
+            title = { Text(stringResource(R.string.applauncher_shortcut_add)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.applauncher_pkg_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(
+                        value = pkgInput,
+                        onValueChange = { pkgInput = it; pkgError = null },
+                        singleLine = true,
+                        isError = pkgError != null,
+                        placeholder = { Text("com.example.app", style = MaterialTheme.typography.bodySmall) },
+                        supportingText = {
+                            if (pkgError != null) Text(pkgError!!)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { pinByPackage(pkgInput) },
+                    enabled = !pinBusy && pkgInput.isNotBlank(),
+                ) { Text(stringResource(R.string.applauncher_pin_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPkgDialog = false }) {
+                    Text(stringResource(R.string.applauncher_cancel))
+                }
+            },
+        )
+    }
+
 }
+
 
 @Composable
 private fun AppGridItem(

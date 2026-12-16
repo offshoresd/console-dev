@@ -8,4 +8,13 @@
     <string name="applauncher_launch_failed">Launch failed</string>
     <string name="applauncher_app_info">App info</string>
     <string name="applauncher_refresh">Refresh</string>
+    <string name="applauncher_shortcut_add">Shortcut</string>
+    <string name="applauncher_pkg_hint">Enter the package name. Its icon and label will be used to create a home-screen shortcut.</string>
+    <string name="applauncher_pkg_invalid">Invalid package name</string>
+    <string name="applauncher_pkg_missing">App not found or has no launch entry</string>
+    <string name="applauncher_pin_requested">Requested to add shortcut</string>
+    <string name="applauncher_pin_failed">Failed to create shortcut</string>
+    <string name="applauncher_pin_unsupported">Launcher does not support pinning shortcuts</string>
+    <string name="applauncher_pin_confirm">Create</string>
+    <string name="applauncher_cancel">Cancel</string>
 </resources>
