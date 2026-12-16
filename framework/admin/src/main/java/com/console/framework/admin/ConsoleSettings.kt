@@ -296,6 +296,7 @@ fun AdminScreen(core: ConsoleCore, showMessage: (String) -> Unit) {
     var audit by remember { mutableStateOf<List<AuditEntry>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
     val killDone = stringResource(R.string.console_admin_kill_done)
+    val failedMsg = stringResource(R.string.console_failed_generic)
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -354,7 +355,7 @@ fun AdminScreen(core: ConsoleCore, showMessage: (String) -> Unit) {
                                     core.emergencyStopAll()
                                     showMessage(killDone)
                                 } catch (t: Throwable) {
-                                    showMessage(t.message ?: "failed")
+                                    showMessage(t.message ?: failedMsg)
                                 } finally {
                                     busy = false
                                 }
