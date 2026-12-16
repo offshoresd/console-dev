@@ -1,0 +1,77 @@
+package com.console.module.timeterminal
+
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+
+/**
+ * 时间终端页面（FULL / FLOAT 由 embed 控制）。返回键先关全屏层、再关设置面板，
+ * 最后才回调 onExit（05 §4.6 / §8.2 后进先出）。
+ */
+@Composable
+fun TimeTerminalScreen(
+    modifier: Modifier = Modifier,
+    embed: Boolean = false,
+    onExit: (() -> Unit)? = null,
+) {
+    val context = LocalContext.current
+    val lang = if (context.resources.configuration.locales[0].language == "zh") "zh" else "en"
+    val holder = remember { FileChooserHolder() }
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val uris = WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data)
+        holder.onResult(uris)
+    }
+
+    BackHandler {
+        currentWebView?.evaluateJavascript(
+            "(function(){ return window.__ttHandleBack ? window.__ttHandleBack() : false; })()"
+        ) { result ->
+            if (result != "true") {
+                onExit?.invoke()
+            }
+        }
+    }
+
+    AndroidView(
+        modifier = modifier.fillMaxSize(),
+        factory = { ctx ->
+            val wv = createTimeTerminalWebView(
+                context = ctx,
+                embed = embed,
+                lang = lang,
+                holder = holder,
+                onFileChooser = { params ->
+                    try {
+                        launcher.launch(params.createIntent())
+                    } catch (_: Throwable) {
+                        holder.onResult(null)
+                    }
+                },
+            )
+            currentWebView = wv
+            wv
+        },
+        onRelease = { wv ->
+            if (currentWebView === wv) currentWebView = null
+            try {
+                wv.stopLoading()
+                wv.removeJavascriptInterface(TimeTerminalWeb.JS_BRIDGE)
+                wv.destroy()
+            } catch (_: Throwable) {
+            }
+        },
+    )
+}
+
+@Volatile
+private var currentWebView: WebView? = null

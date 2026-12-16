@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notifyshortcut_title">Notification shortcuts</string>
+    <string name="notifyshortcut_add">Add entry</string>
+    <string name="notifyshortcut_delete">Delete</string>
+    <string name="notifyshortcut_confirm_delete">Delete this entry?</string>
+    <string name="notifyshortcut_confirm">OK</string>
+    <string name="notifyshortcut_cancel">Cancel</string>
+    <string name="notifyshortcut_undo">Undo</string>
+    <string name="notifyshortcut_deleted">Deleted</string>
+    <string name="notifyshortcut_running">Running</string>
+    <string name="notifyshortcut_stopped">Stopped</string>
+    <string name="notifyshortcut_permission_missing">Permission required</string>
+    <string name="notifyshortcut_grant">Grant</string>
+    <string name="notifyshortcut_limit">Limit reached (1 main + 3 buttons)</string>
+    <string name="notifyshortcut_empty">No entries</string>
+    <string name="notifyshortcut_channel_name">Notification shortcuts</string>
+    <string name="notifyshortcut_notification_title">Shortcuts</string>
+    <string name="notifyshortcut_app_missing">Target unavailable</string>
+    <string name="notifyshortcut_pick_app">Pick an app</string>
+    <string name="notifyshortcut_move_up">Move up</string>
+    <string name="notifyshortcut_move_down">Move down</string>
+    <string name="notifyshortcut_main">Main entry</string>
+</resources>

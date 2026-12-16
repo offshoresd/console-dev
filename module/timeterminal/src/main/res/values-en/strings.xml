@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="timeterminal_title">Time Terminal</string>
+    <string name="timeterminal_exported">Exported</string>
+    <string name="timeterminal_export_failed">Export failed</string>
+</resources>

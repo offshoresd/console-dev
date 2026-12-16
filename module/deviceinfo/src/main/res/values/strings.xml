@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="deviceinfo_title">设备信息</string>
+    <string name="deviceinfo_refresh">刷新</string>
+    <string name="deviceinfo_copy">复制</string>
+    <string name="deviceinfo_copied">已复制</string>
+    <string name="deviceinfo_fp_show">显示完整指纹</string>
+    <string name="deviceinfo_root_note">启发式检测，结果非权威</string>
+    <string name="deviceinfo_detected">检出</string>
+    <string name="deviceinfo_not_detected">未检出</string>
+    <string name="deviceinfo_connected">已连接</string>
+    <string name="deviceinfo_not_activated">未激活</string>
+    <string name="deviceinfo_stale">数据可能过期</string>
+    <string name="deviceinfo_loading">加载中</string>
+    <string name="deviceinfo_failed">失败</string>
+    <string name="deviceinfo_group_device">设备</string>
+    <string name="deviceinfo_group_system">系统</string>
+    <string name="deviceinfo_group_hardware">硬件</string>
+    <string name="deviceinfo_group_storage">存储</string>
+    <string name="deviceinfo_group_battery">电池</string>
+    <string name="deviceinfo_group_display">屏幕</string>
+    <string name="deviceinfo_group_locale">区域</string>
+    <string name="deviceinfo_group_root">Root 状态</string>
+    <string name="deviceinfo_group_shizuku">Shizuku</string>
+    <string name="deviceinfo_group_dhizuku">Dhizuku</string>
+    <string name="deviceinfo_group_permissions">权限</string>
+    <string name="deviceinfo_group_console">控制台</string>
+</resources>

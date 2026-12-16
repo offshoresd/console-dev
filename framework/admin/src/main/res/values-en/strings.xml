@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="console_title">Console</string>
+    <string name="console_subtitle">CONSOLE</string>
+    <string name="console_home_modules">Modules</string>
+    <string name="console_home_no_modules">No modules</string>
+    <string name="console_home_backends">Privilege backends</string>
+    <string name="console_home_device_panel">Device info</string>
+    <string name="console_home_install">Install</string>
+    <string name="console_home_empty">Empty</string>
+    <string name="console_home_loading">Loading</string>
+    <string name="console_home_failed">Failed</string>
+    <string name="console_home_success">Success</string>
+    <string name="console_home_permission_required">Permission required</string>
+    <string name="console_home_connected">Connected</string>
+    <string name="console_home_not_activated">Not activated</string>
+
+    <string name="console_btn_start">Start</string>
+    <string name="console_btn_stop">Stop</string>
+    <string name="console_btn_disable">Disable</string>
+    <string name="console_btn_uninstall">Uninstall</string>
+    <string name="console_btn_export_data">Export data</string>
+    <string name="console_btn_keep_data">Keep data</string>
+    <string name="console_btn_erase">Erase</string>
+    <string name="console_btn_reset">Reset</string>
+    <string name="console_btn_confirm">OK</string>
+    <string name="console_btn_cancel">Cancel</string>
+    <string name="console_btn_retry">Retry</string>
+    <string name="console_btn_copy">Copy</string>
+    <string name="console_btn_refresh">Refresh</string>
+    <string name="console_btn_close">Close</string>
+    <string name="console_btn_minimize">Minimize</string>
+    <string name="console_btn_maximize">Maximize</string>
+    <string name="console_btn_enable">Enable</string>
+
+    <string name="console_state_unknown">Unknown</string>
+    <string name="console_state_installed">Installed</string>
+    <string name="console_state_verified">Verified</string>
+    <string name="console_state_enabled">Enabled</string>
+    <string name="console_state_running">Running</string>
+    <string name="console_state_stopped">Stopped</string>
+    <string name="console_state_disabled">Disabled</string>
+    <string name="console_state_uninstalling">Uninstalling</string>
+    <string name="console_state_removed">Removed</string>
+
+    <string name="console_detail_title">Module details</string>
+    <string name="console_detail_version">Version</string>
+    <string name="console_detail_runtime">Runtime</string>
+    <string name="console_detail_capabilities">Capabilities</string>
+    <string name="console_detail_permissions">Permissions</string>
+    <string name="console_detail_granted">Granted</string>
+    <string name="console_detail_denied">Denied</string>
+    <string name="console_detail_trusted">Trusted module</string>
+    <string name="console_detail_builtin_note">Built-in module: can only be disabled, cannot be removed</string>
+    <string name="console_uninstall_title">Uninstall module</string>
+    <string name="console_uninstall_msg">Choose how to handle its data</string>
+    <string name="console_disable_title">Disable module?</string>
+    <string name="console_running_success">Started</string>
+    <string name="console_stopped_success">Stopped</string>
+    <string name="console_disabled_success">Disabled</string>
+    <string name="console_uninstalled_success">Uninstalled</string>
+    <string name="console_failed_generic">Operation failed</string>
+
+    <string name="console_settings_title">Settings</string>
+    <string name="console_settings_language">Language</string>
+    <string name="console_settings_theme">Theme</string>
+    <string name="console_settings_theme_light">Light</string>
+    <string name="console_settings_theme_dark">Dark</string>
+    <string name="console_settings_theme_system">System</string>
+    <string name="console_settings_refresh">Refresh rate</string>
+    <string name="console_settings_refresh_frame">Frame</string>
+    <string name="console_settings_refresh_200">200ms</string>
+    <string name="console_settings_refresh_1s">1s</string>
+    <string name="console_settings_refresh_5s">5s</string>
+    <string name="console_settings_refresh_pause">Paused</string>
+    <string name="console_settings_font_scale">Font scale</string>
+    <string name="console_settings_haptics">Haptics</string>
+    <string name="console_settings_copy_toast">Copy toast</string>
+    <string name="console_settings_backends">Privilege backends</string>
+    <string name="console_settings_backend_normal">Normal</string>
+    <string name="console_settings_backend_shizuku">Shizuku</string>
+    <string name="console_settings_backend_dhizuku">Dhizuku</string>
+    <string name="console_settings_backend_guide">Not activated: Shizuku needs its app with wireless debugging; Dhizuku needs Device Owner. Console never falls back to root.</string>
+    <string name="console_settings_about">About</string>
+    <string name="console_settings_about_version">Version 1.0.0</string>
+    <string name="console_settings_about_docs">Docs: console-dev/docs</string>
+
+    <string name="console_admin_title">Admin</string>
+    <string name="console_admin_hidden">Hidden modules</string>
+    <string name="console_admin_kill">Global stop (kill switch)</string>
+    <string name="console_admin_policy">Policy version</string>
+    <string name="console_admin_audit">Audit log</string>
+    <string name="console_admin_audit_empty">No audit entries</string>
+    <string name="console_admin_kill_done">Global stop executed</string>
+    <string name="console_admin_enter_hint">Tap version 5 times to enter admin</string>
+    <string name="console_admin_no_hidden">No hidden modules</string>
+
+    <string name="console_module_deviceinfo">Device info</string>
+    <string name="console_module_notifyshortcut">Notification shortcuts</string>
+    <string name="console_module_floatingwindow">Floating window</string>
+    <string name="console_module_timeterminal">Time Terminal</string>
+</resources>

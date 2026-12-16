@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notifyshortcut_title">通知栏快捷入口</string>
+    <string name="notifyshortcut_add">添加条目</string>
+    <string name="notifyshortcut_delete">删除</string>
+    <string name="notifyshortcut_confirm_delete">删除该条目？</string>
+    <string name="notifyshortcut_confirm">确认</string>
+    <string name="notifyshortcut_cancel">取消</string>
+    <string name="notifyshortcut_undo">撤销</string>
+    <string name="notifyshortcut_deleted">已删除</string>
+    <string name="notifyshortcut_running">运行中</string>
+    <string name="notifyshortcut_stopped">已停止</string>
+    <string name="notifyshortcut_permission_missing">权限未授予</string>
+    <string name="notifyshortcut_grant">授权</string>
+    <string name="notifyshortcut_limit">已达上限（1 主入口 + 3 按钮）</string>
+    <string name="notifyshortcut_empty">暂无条目</string>
+    <string name="notifyshortcut_channel_name">通知栏快捷入口</string>
+    <string name="notifyshortcut_notification_title">快捷入口</string>
+    <string name="notifyshortcut_app_missing">目标不可用</string>
+    <string name="notifyshortcut_pick_app">选择应用</string>
+    <string name="notifyshortcut_move_up">上移</string>
+    <string name="notifyshortcut_move_down">下移</string>
+    <string name="notifyshortcut_main">主入口</string>
+</resources>

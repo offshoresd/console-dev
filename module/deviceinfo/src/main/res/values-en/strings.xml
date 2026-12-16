@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="deviceinfo_title">Device info</string>
+    <string name="deviceinfo_refresh">Refresh</string>
+    <string name="deviceinfo_copy">Copy</string>
+    <string name="deviceinfo_copied">Copied</string>
+    <string name="deviceinfo_fp_show">Show full fingerprint</string>
+    <string name="deviceinfo_root_note">Heuristic detection, not authoritative</string>
+    <string name="deviceinfo_detected">Detected</string>
+    <string name="deviceinfo_not_detected">Not detected</string>
+    <string name="deviceinfo_connected">Connected</string>
+    <string name="deviceinfo_not_activated">Not activated</string>
+    <string name="deviceinfo_stale">Data may be stale</string>
+    <string name="deviceinfo_loading">Loading</string>
+    <string name="deviceinfo_failed">Failed</string>
+    <string name="deviceinfo_group_device">Device</string>
+    <string name="deviceinfo_group_system">System</string>
+    <string name="deviceinfo_group_hardware">Hardware</string>
+    <string name="deviceinfo_group_storage">Storage</string>
+    <string name="deviceinfo_group_battery">Battery</string>
+    <string name="deviceinfo_group_display">Display</string>
+    <string name="deviceinfo_group_locale">Locale</string>
+    <string name="deviceinfo_group_root">Root status</string>
+    <string name="deviceinfo_group_shizuku">Shizuku</string>
+    <string name="deviceinfo_group_dhizuku">Dhizuku</string>
+    <string name="deviceinfo_group_permissions">Permissions</string>
+    <string name="deviceinfo_group_console">Console</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="timeterminal_title">时间终端</string>
+    <string name="timeterminal_exported">已导出</string>
+    <string name="timeterminal_export_failed">导出失败</string>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="floatingwindow_title">Floating window</string>
+    <string name="floatingwindow_channel_name">Floating window</string>
+    <string name="floatingwindow_show">Show window</string>
+    <string name="floatingwindow_hide">Hide window</string>
+    <string name="floatingwindow_grant">Grant overlay</string>
+    <string name="floatingwindow_permission_required">Permission required</string>
+    <string name="floatingwindow_status_showing">Showing</string>
+    <string name="floatingwindow_status_hidden">Hidden</string>
+    <string name="floatingwindow_status_minimized">Minimized</string>
+    <string name="floatingwindow_width">Window width</string>
+    <string name="floatingwindow_height">Window height</string>
+    <string name="floatingwindow_double_tap_max">Double-tap title to maximize</string>
+    <string name="floatingwindow_reset">Reset</string>
+    <string name="floatingwindow_section_size">Window size (dp)</string>
+</resources>

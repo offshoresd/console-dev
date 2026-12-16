@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="floatingwindow_title">悬浮窗</string>
+    <string name="floatingwindow_channel_name">悬浮窗口</string>
+    <string name="floatingwindow_show">显示窗口</string>
+    <string name="floatingwindow_hide">隐藏窗口</string>
+    <string name="floatingwindow_grant">授权悬浮窗</string>
+    <string name="floatingwindow_permission_required">权限未授予</string>
+    <string name="floatingwindow_status_showing">显示中</string>
+    <string name="floatingwindow_status_hidden">已隐藏</string>
+    <string name="floatingwindow_status_minimized">已最小化</string>
+    <string name="floatingwindow_width">窗口宽度</string>
+    <string name="floatingwindow_height">窗口高度</string>
+    <string name="floatingwindow_double_tap_max">双击标题栏最大化</string>
+    <string name="floatingwindow_reset">恢复默认</string>
+    <string name="floatingwindow_section_size">窗口尺寸（dp）</string>
+</resources>
