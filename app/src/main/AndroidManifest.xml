@@ -11,6 +11,8 @@
         <package android:name="com.console.module.notifyshortcut" />
         <package android:name="com.console.module.floatingwindow" />
         <package android:name="com.console.module.timeterminal" />
+        <package android:name="com.console.module.pinnedshortcut" />
+        <package android:name="com.console.module.applauncher" />
     </queries>
 
     <application
