@@ -1,27 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="notifyshortcut_title">通知栏快捷入口</string>
-    <string name="notifyshortcut_add">添加条目</string>
+    <string name="notifyshortcut_add">添加应用</string>
     <string name="notifyshortcut_delete">删除</string>
     <string name="notifyshortcut_confirm_delete">删除该条目？</string>
-    <string name="notifyshortcut_confirm">确认</string>
+    <string name="notifyshortcut_confirm">确认删除</string>
     <string name="notifyshortcut_cancel">取消</string>
     <string name="notifyshortcut_undo">撤销</string>
     <string name="notifyshortcut_deleted">已删除</string>
-    <string name="notifyshortcut_running">运行中</string>
-    <string name="notifyshortcut_stopped">已停止</string>
-    <string name="notifyshortcut_permission_missing">权限未授予</string>
-    <string name="notifyshortcut_grant">授权</string>
-    <string name="notifyshortcut_limit">已达上限（1 主入口 + 3 按钮）</string>
-    <string name="notifyshortcut_empty">暂无条目</string>
+    <string name="notifyshortcut_running">通知运行中</string>
+    <string name="notifyshortcut_stopped">通知已停止</string>
+    <string name="notifyshortcut_permission_missing">需要通知权限才能使用</string>
+    <string name="notifyshortcut_grant">去授权</string>
+    <string name="notifyshortcut_limit">已达上限（1 主 + 3 按钮）</string>
+    <string name="notifyshortcut_empty">暂无快捷入口，点击右下角添加</string>
+    <string name="notifyshortcut_no_results">没有匹配的应用</string>
+    <string name="notifyshortcut_search">搜索应用名或包名…</string>
     <string name="notifyshortcut_channel_name">通知栏快捷入口</string>
     <string name="notifyshortcut_notification_title">快捷入口</string>
-    <string name="notifyshortcut_app_missing">目标不可用</string>
+    <string name="notifyshortcut_app_missing">目标应用不可用</string>
     <string name="notifyshortcut_pick_app">选择应用</string>
     <string name="notifyshortcut_move_up">上移</string>
     <string name="notifyshortcut_move_down">下移</string>
     <string name="notifyshortcut_main">主入口</string>
     <string name="notifyshortcut_start">启动通知</string>
     <string name="notifyshortcut_stop">停止通知</string>
-    <string name="notifyshortcut_start_failed">通知启动失败</string>
+    <string name="notifyshortcut_start_failed">通知启动失败，请检查权限</string>
+    <string name="notifyshortcut_sort_custom">自定义</string>
+    <string name="notifyshortcut_sort_az">A → Z</string>
+    <string name="notifyshortcut_sort_za">Z → A</string>
+    <string name="notifyshortcut_saved">已保存</string>
+    <string name="notifyshortcut_applied">已应用</string>
 </resources>

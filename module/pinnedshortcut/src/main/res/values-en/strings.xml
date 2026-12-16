@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pinnedshortcut_title">Pinned shortcuts</string>
+    <string name="pinnedshortcut_supported">Pin to launcher supported</string>
+    <string name="pinnedshortcut_unsupported">Launcher does not support pinning</string>
+    <string name="pinnedshortcut_search">Search app name or package…</string>
+    <string name="pinnedshortcut_empty">No apps found</string>
+    <string name="pinnedshortcut_pin">Pin</string>
+    <string name="pinnedshortcut_requested">Pin requested — confirm on your launcher</string>
+    <string name="pinnedshortcut_failed">Pin failed</string>
+    <string name="pinnedshortcut_target_missing">Target app unavailable</string>
+</resources>

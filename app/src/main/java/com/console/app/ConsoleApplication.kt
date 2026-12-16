@@ -152,6 +152,28 @@ class ConsoleApplication : Application() {
             permissions = emptyList(),
             ipcExports = listOf("open", "snapshot"),
         ),
+        ModuleManifest(
+            id = "pinnedshortcut",
+            name = "桌面快捷方式",
+            version = "1.0.0",
+            packageName = "com.console.module.pinnedshortcut",
+            entry = "com.console.module.pinnedshortcut.PluginActivity",
+            runtime = ModuleRuntimeType.EXTERNAL_APK,
+            capabilities = listOf(Capability.APPS_QUERY, Capability.APPS_LAUNCH),
+            permissions = emptyList(),
+            ipcExports = listOf("pin", "list"),
+        ),
+        ModuleManifest(
+            id = "applauncher",
+            name = "应用启动器",
+            version = "1.0.0",
+            packageName = "com.console.module.applauncher",
+            entry = "com.console.module.applauncher.PluginActivity",
+            runtime = ModuleRuntimeType.EXTERNAL_APK,
+            capabilities = listOf(Capability.APPS_QUERY, Capability.APPS_LAUNCH),
+            permissions = emptyList(),
+            ipcExports = listOf("list", "launch"),
+        ),
     )
 
     fun refreshModules() {

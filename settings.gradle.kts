@@ -29,3 +29,6 @@ include(":module:deviceinfo")
 include(":module:notifyshortcut")
 include(":module:floatingwindow")
 include(":module:timeterminal")
+
+include(":module:pinnedshortcut")
+include(":module:applauncher")

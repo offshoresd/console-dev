@@ -1,27 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="notifyshortcut_title">Notification shortcuts</string>
-    <string name="notifyshortcut_add">Add entry</string>
+    <string name="notifyshortcut_add">Add app</string>
     <string name="notifyshortcut_delete">Delete</string>
     <string name="notifyshortcut_confirm_delete">Delete this entry?</string>
-    <string name="notifyshortcut_confirm">OK</string>
+    <string name="notifyshortcut_confirm">Delete</string>
     <string name="notifyshortcut_cancel">Cancel</string>
     <string name="notifyshortcut_undo">Undo</string>
     <string name="notifyshortcut_deleted">Deleted</string>
-    <string name="notifyshortcut_running">Running</string>
-    <string name="notifyshortcut_stopped">Stopped</string>
-    <string name="notifyshortcut_permission_missing">Permission required</string>
+    <string name="notifyshortcut_running">Notification running</string>
+    <string name="notifyshortcut_stopped">Notification stopped</string>
+    <string name="notifyshortcut_permission_missing">Notification permission required</string>
     <string name="notifyshortcut_grant">Grant</string>
     <string name="notifyshortcut_limit">Limit reached (1 main + 3 buttons)</string>
-    <string name="notifyshortcut_empty">No entries</string>
+    <string name="notifyshortcut_empty">No shortcuts yet — tap + to add one</string>
+    <string name="notifyshortcut_no_results">No matching apps</string>
+    <string name="notifyshortcut_search">Search app name or package…</string>
     <string name="notifyshortcut_channel_name">Notification shortcuts</string>
     <string name="notifyshortcut_notification_title">Shortcuts</string>
-    <string name="notifyshortcut_app_missing">Target unavailable</string>
+    <string name="notifyshortcut_app_missing">Target app unavailable</string>
     <string name="notifyshortcut_pick_app">Pick an app</string>
     <string name="notifyshortcut_move_up">Move up</string>
     <string name="notifyshortcut_move_down">Move down</string>
-    <string name="notifyshortcut_main">Main entry</string>
+    <string name="notifyshortcut_main">Main</string>
     <string name="notifyshortcut_start">Start notification</string>
     <string name="notifyshortcut_stop">Stop notification</string>
-    <string name="notifyshortcut_start_failed">Could not start the notification</string>
+    <string name="notifyshortcut_start_failed">Could not start — check permission</string>
+    <string name="notifyshortcut_sort_custom">Custom</string>
+    <string name="notifyshortcut_sort_az">A → Z</string>
+    <string name="notifyshortcut_sort_za">Z → A</string>
+    <string name="notifyshortcut_saved">Saved</string>
+    <string name="notifyshortcut_applied">Applied</string>
 </resources>

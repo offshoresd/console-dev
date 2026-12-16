@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pinnedshortcut_title">桌面快捷方式</string>
+    <string name="pinnedshortcut_supported">支持固定到桌面</string>
+    <string name="pinnedshortcut_unsupported">当前桌面不支持固定</string>
+    <string name="pinnedshortcut_search">搜索应用名或包名…</string>
+    <string name="pinnedshortcut_empty">未找到应用</string>
+    <string name="pinnedshortcut_pin">固定到桌面</string>
+    <string name="pinnedshortcut_requested">已请求固定，请在桌面确认</string>
+    <string name="pinnedshortcut_failed">固定失败</string>
+    <string name="pinnedshortcut_target_missing">目标应用不可用</string>
+</resources>

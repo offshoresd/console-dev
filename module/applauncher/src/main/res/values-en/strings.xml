@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="applauncher_title">App launcher</string>
+    <string name="applauncher_search">Search app name or package…</string>
+    <string name="applauncher_sort_name">Name</string>
+    <string name="applauncher_sort_recent">Recent</string>
+    <string name="applauncher_empty">No apps found</string>
+    <string name="applauncher_launch_failed">Launch failed</string>
+    <string name="applauncher_app_info">App info</string>
+</resources>

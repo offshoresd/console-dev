@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="com.console.app.permission.MODULE"/>
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent>
+    </queries>
+
+    <application
+        android:label="@string/pinnedshortcut_title"
+        android:theme="@style/Theme.Module">
+
+        <activity
+            android:name=".PluginActivity"
+            android:exported="true"
+            android:permission="com.console.app.permission.MODULE"
+            android:theme="@style/Theme.Module"/>
+
+        <service
+            android:name=".PluginService"
+            android:exported="true"
+            android:permission="com.console.app.permission.MODULE"/>
+
+            <activity
+            android:name=".ShortcutProxyActivity"
+            android:exported="false"
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
+    </application>
+</manifest>

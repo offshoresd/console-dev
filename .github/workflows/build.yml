@@ -28,25 +28,26 @@ jobs:
       - name: Unit tests
         run: gradle :framework:core:testDebugUnitTest :module:floatingwindow:testDebugUnitTest --no-daemon --stacktrace
 
-      - name: Assemble release APKs
-        run: gradle :app:assembleRelease :module:notifyshortcut:assembleRelease :module:floatingwindow:assembleRelease :module:timeterminal:assembleRelease --no-daemon --stacktrace
+      - name: Assemble all six APKs
+        run: gradle :app:assembleRelease :module:notifyshortcut:assembleRelease :module:floatingwindow:assembleRelease :module:timeterminal:assembleRelease :module:pinnedshortcut:assembleRelease :module:applauncher:assembleRelease --no-daemon --stacktrace
         env:
           KEYSTORE_PATH: signing/console-release.jks
           KEYSTORE_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
           KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
           KEY_PASS: ${{ secrets.KEY_PASS }}
 
-      - name: Verify signatures match
+      - name: Verify all signatures match
         run: |
           SDK=$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)
           SIGS=()
           for apk in app/build/outputs/apk/release/*.apk module/*/build/outputs/apk/release/*.apk; do
+            [ -f "$apk" ] || continue
             sig=$($SDK/apksigner verify --print-certs "$apk" 2>/dev/null | grep 'SHA-256' | awk '{print $NF}' | head -1)
             echo "$apk: $sig"
             SIGS+=("$sig")
           done
-          UNIQUE=$(printf '%s\n' "${SIGS[@]}" | sort -u | grep -c .)
-          [ "$UNIQUE" -eq 1 ] && echo "All signatures match" || (echo "SIGNATURE MISMATCH" && exit 1)
+          UNIQUE=$(printf '%s\n' "${SIGS[@]}" | grep -v '^$' | sort -u | wc -l)
+          [ "$UNIQUE" -eq 1 ] && echo "✓ All signatures match" || (echo "✗ SIGNATURE MISMATCH" && exit 1)
 
       - uses: actions/upload-artifact@v4
         if: always()
