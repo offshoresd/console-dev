@@ -301,7 +301,7 @@ fun NotifyShortcutScreen(modifier: Modifier = Modifier) {
                 }
             } else {
                 LazyColumn(
-                    contentPadding = PaddingValues(horizontal = 16.dp, bottom = 100.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 100.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     itemsIndexed(displayEntries, key = { _, e -> e.packageName }) { index, e ->
