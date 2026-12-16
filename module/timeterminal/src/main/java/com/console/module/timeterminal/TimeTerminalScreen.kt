@@ -1,5 +1,6 @@
 package com.console.module.timeterminal
 
+import android.content.res.Configuration
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import androidx.activity.compose.BackHandler
@@ -8,42 +9,21 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.viewinterop.AndroidView
 
-/**
- * 时间终端页面（FULL / FLOAT 由 embed 控制）。返回键先关全屏层、再关设置面板，
- * 最后才回调 onExit（05 §4.6 / §8.2 后进先出）。
- */
-/** 控制台顶栏操作 → WebView 页面函数桥（复制全部 / 打开设置）。 */
-class TimeTerminalControl {
-    @Volatile
-    var webView: WebView? = null
-
-    fun copyAll() {
-        webView?.evaluateJavascript("(window.__ttCopyAll && window.__ttCopyAll())", null)
-    }
-
-    fun openSettings() {
-        webView?.evaluateJavascript("(window.__ttOpenSettings && window.__ttOpenSettings())", null)
-    }
-}
-
+/** Back closes the WebView's panels first, then returns to the host. */
 @Composable
-fun TimeTerminalScreen(
-    modifier: Modifier = Modifier,
-    embed: Boolean = false,
-    onExit: (() -> Unit)? = null,
-    controller: TimeTerminalControl? = null,
-    env: String = "console",
-) {
-    val context = LocalContext.current
-    val lang = if (context.resources.configuration.locales[0].language == "zh") "zh" else "en"
-    val theme = resolveConsoleTheme(context)
+internal fun TimeTerminalScreen(onExit: () -> Unit) {
+    val configuration = LocalConfiguration.current
+    val lang = if (configuration.locales[0].language == "zh") "zh" else "en"
+    val theme = if ((configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+        Configuration.UI_MODE_NIGHT_YES) "dark" else "light"
     val holder = remember { FileChooserHolder() }
-    val webViewRef = remember { androidx.compose.runtime.mutableStateOf<WebView?>(null) }
+    val webViewRef = remember { mutableStateOf<WebView?>(null) }
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -52,47 +32,28 @@ fun TimeTerminalScreen(
     }
 
     BackHandler {
-        webViewRef.value?.evaluateJavascript(
-            "(function(){ return window.__ttHandleBack ? window.__ttHandleBack() : false; })()"
-        ) { result ->
-            if (result != "true") {
-                onExit?.invoke()
+        val webView = webViewRef.value
+        if (webView == null) {
+            onExit()
+        } else {
+            webView.evaluateJavascript("(window.__ttHandleBack && window.__ttHandleBack()) === true") { result ->
+                if (result != "true") onExit()
             }
         }
     }
 
-    key(theme) {
+    key(lang, theme) {
         AndroidView(
-            modifier = modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
-                val wv = createTimeTerminalWebView(
-                    context = ctx,
-                    embed = embed,
-                    lang = lang,
-                    holder = holder,
-                    onFileChooser = { params ->
-                        try {
-                            launcher.launch(params.createIntent())
-                        } catch (_: Throwable) {
-                            holder.onResult(null)
-                        }
-                    },
-                    theme = theme,
-                    env = env,
-                )
-                webViewRef.value = wv
-                controller?.webView = wv
-                wv
+                createTimeTerminalWebView(ctx, lang, theme, holder) { params ->
+                    launcher.launch(params.createIntent())
+                }.also { webViewRef.value = it }
             },
-            onRelease = { wv ->
-                if (webViewRef.value === wv) webViewRef.value = null
-                if (controller?.webView === wv) controller?.webView = null
-                try {
-                    wv.stopLoading()
-                    wv.removeJavascriptInterface(TimeTerminalWeb.JS_BRIDGE)
-                    wv.destroy()
-                } catch (_: Throwable) {
-                }
+            onRelease = { webView ->
+                if (webViewRef.value === webView) webViewRef.value = null
+                holder.onResult(null)
+                webView.destroy()
             },
         )
     }

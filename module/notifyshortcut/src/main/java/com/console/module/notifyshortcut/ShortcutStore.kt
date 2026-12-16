@@ -17,8 +17,8 @@ class ShortcutStore(context: Context) {
         .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun load(): List<NotificationShortcutEntry> = try {
-        val raw = prefs.getString(KEY_ENTRIES, null) ?: return emptyList()
-        val arr = JSONArray(raw)
+        val raw = prefs.getString(KEY_ENTRIES, null)
+        val arr = JSONArray(raw ?: "[]")
         val out = ArrayList<NotificationShortcutEntry>()
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
@@ -29,8 +29,8 @@ class ShortcutStore(context: Context) {
             )
             if (e.requestCode in 0..3 && e.packageName.isNotEmpty()) out.add(e)
         }
-        out.sortedBy { it.requestCode }.take(MAX_ENTRIES)
-    } catch (_: Throwable) {
+        normalize(out.sortedBy { it.requestCode }.distinctBy { it.packageName })
+    } catch (_: org.json.JSONException) {
         emptyList()
     }
 

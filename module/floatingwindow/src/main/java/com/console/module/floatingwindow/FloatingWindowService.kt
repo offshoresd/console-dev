@@ -17,13 +17,14 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
-import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextClock
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -48,29 +49,19 @@ class FloatingWindowService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        wm = getSystemService(WindowManager::class.java)
+        wm = requireNotNull(getSystemService(WindowManager::class.java))
         store = FloatingWindowStore(this)
         createChannel()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            ACTION_HIDE -> {
-                hideEverything()
-                return START_NOT_STICKY
-            }
-        }
+        startForeground(NOTIFICATION_ID, buildNotification())
         if (!android.provider.Settings.canDrawOverlays(this)) {
-            stopSelf()
+            hideEverything()
             return START_NOT_STICKY
         }
-        startForeground(NOTIFICATION_ID, buildNotification())
-        when (intent?.action) {
-            ACTION_MINIMIZE -> if (root != null) enterMinimized()
-            ACTION_EXPAND -> if (root != null) leaveMinimized()
-            else -> showWindow()
-        }
-        return START_STICKY
+        showWindow()
+        return if (root == null) START_NOT_STICKY else START_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -82,6 +73,7 @@ class FloatingWindowService : Service() {
 
     override fun onDestroy() {
         detach()
+        state.value = WindowState.HIDDEN
         super.onDestroy()
     }
 
@@ -89,8 +81,14 @@ class FloatingWindowService : Service() {
 
     private fun showWindow() {
         if (root != null) {
-            clampCurrent()
-            store.setShowing(true)
+            if (minimized) {
+                leaveMinimized()
+            } else if (!maximized) {
+                val lp = params ?: return
+                lp.width = dp(store.widthDp())
+                lp.height = dp(store.heightDp())
+                clampCurrent()
+            }
             return
         }
         minimized = false
@@ -98,16 +96,14 @@ class FloatingWindowService : Service() {
         val w = dp(store.widthDp())
         val h = dp(store.heightDp())
         val lp = buildParams(w, h)
-        attach(buildWindowView(), lp)
-        store.setShowing(true)
-        store.setMinimized(false)
+        if (attach(buildWindowView(), lp)) state.value = WindowState.SHOWING
     }
 
     private fun buildParams(w: Int, h: Int): WindowManager.LayoutParams {
         val (sw, sh) = screenSize()
         val lp = WindowManager.LayoutParams(
-            w.coerceIn(dp(MIN_W), minOf(dp(MAX_W), sw)),
-            h.coerceIn(dp(MIN_H), minOf(dp(MAX_H), sh)),
+            clampWidth(w, sw),
+            clampHeight(h, sh),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
@@ -206,16 +202,16 @@ class FloatingWindowService : Service() {
         return ball
     }
 
-    private fun attach(v: View, lp: WindowManager.LayoutParams) {
+    private fun attach(v: View, lp: WindowManager.LayoutParams): Boolean {
         detach()
-        try {
+        return try {
             wm.addView(v, lp)
             root = v
             params = lp
-        } catch (_: Throwable) {
-            root = null
-            params = null
-            stopSelf()
+            true
+        } catch (_: RuntimeException) {
+            hideEverything()
+            false
         }
     }
 
@@ -233,8 +229,7 @@ class FloatingWindowService : Service() {
 
     private fun hideEverything() {
         detach()
-        store.setShowing(false)
-        store.setMinimized(false)
+        state.value = WindowState.HIDDEN
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -243,7 +238,6 @@ class FloatingWindowService : Service() {
         if (root == null) return
         minimized = true
         maximized = false
-        store.setMinimized(true)
         val size = dp(48)
         val lp = params ?: buildParams(size, size)
         val (sw, sh) = screenSize()
@@ -251,24 +245,25 @@ class FloatingWindowService : Service() {
         lp.height = size
         lp.x = lp.x.coerceIn(0, (sw - size).coerceAtLeast(0))
         lp.y = lp.y.coerceIn(0, (sh - size).coerceAtLeast(0))
-        attach(buildBallView(), lp)
-        val r = root
-        if (r != null) attachBallTouch(r)
+        val ball = buildBallView()
+        if (attach(ball, lp)) {
+            state.value = WindowState.MINIMIZED
+            attachBallTouch(ball)
+        }
     }
 
     private fun leaveMinimized() {
         if (root == null) return
         minimized = false
-        store.setMinimized(false)
         val w = dp(store.widthDp())
         val h = dp(store.heightDp())
         val lp = params ?: buildParams(w, h)
         val (sw, sh) = screenSize()
-        lp.width = w.coerceIn(dp(MIN_W), minOf(dp(MAX_W), sw))
-        lp.height = h.coerceIn(dp(MIN_H), minOf(dp(MAX_H), sh))
+        lp.width = clampWidth(w, sw)
+        lp.height = clampHeight(h, sh)
         lp.x = lp.x.coerceIn(0, (sw - lp.width).coerceAtLeast(0))
         lp.y = lp.y.coerceIn(0, (sh - lp.height).coerceAtLeast(0))
-        attach(buildWindowView(), lp)
+        if (attach(buildWindowView(), lp)) state.value = WindowState.SHOWING
     }
 
     private fun attachBallTouch(ball: View) {
@@ -382,10 +377,8 @@ class FloatingWindowService : Service() {
                     if (now - lastMoveAt >= 16L) {
                         lastMoveAt = now
                         val (sw, sh) = screenSize()
-                        val nw = (startW + (ev.rawX - downRawX)).toInt()
-                            .coerceIn(dp(MIN_W), minOf(dp(MAX_W), sw))
-                        val nh = (startH + (ev.rawY - downRawY)).toInt()
-                            .coerceIn(dp(MIN_H), minOf(dp(MAX_H), sh))
+                        val nw = clampWidth((startW + ev.rawX - downRawX).toInt(), sw)
+                        val nh = clampHeight((startH + ev.rawY - downRawY).toInt(), sh)
                         lp.width = nw
                         lp.height = nh
                         lp.x = lp.x.coerceIn(0, (sw - nw).coerceAtLeast(0))
@@ -423,7 +416,7 @@ class FloatingWindowService : Service() {
             }
             maximized = false
         }
-        updateLayout()
+        clampCurrent()
     }
 
     private fun moveTo(x: Int, y: Int) {
@@ -452,8 +445,20 @@ class FloatingWindowService : Service() {
         if (root == null) return
         val lp = params ?: return
         val (sw, sh) = screenSize()
-        lp.width = lp.width.coerceIn(dp(MIN_W), minOf(dp(MAX_W), sw))
-        lp.height = lp.height.coerceIn(dp(MIN_H), minOf(dp(MAX_H), sh))
+        when {
+            minimized -> {
+                lp.width = minOf(dp(48), sw)
+                lp.height = minOf(dp(48), sh)
+            }
+            maximized -> {
+                lp.width = sw
+                lp.height = sh
+            }
+            else -> {
+                lp.width = clampWidth(lp.width, sw)
+                lp.height = clampHeight(lp.height, sh)
+            }
+        }
         lp.x = lp.x.coerceIn(0, (sw - lp.width).coerceAtLeast(0))
         lp.y = lp.y.coerceIn(0, (sh - lp.height).coerceAtLeast(0))
         updateLayout()
@@ -461,8 +466,14 @@ class FloatingWindowService : Service() {
 
     private fun screenSize(): Pair<Int, Int> {
         val dm = resources.displayMetrics
-        return dm.widthPixels to dm.heightPixels
+        return dm.widthPixels.coerceAtLeast(1) to dm.heightPixels.coerceAtLeast(1)
     }
+
+    private fun clampWidth(width: Int, screenWidth: Int): Int =
+        width.coerceIn(minOf(dp(MIN_W), screenWidth), minOf(dp(MAX_W), screenWidth))
+
+    private fun clampHeight(height: Int, screenHeight: Int): Int =
+        height.coerceIn(minOf(dp(MIN_H), screenHeight), minOf(dp(MAX_H), screenHeight))
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).roundToInt()
     private fun pxToDp(px: Int): Int = (px / resources.displayMetrics.density).roundToInt()
@@ -493,17 +504,18 @@ class FloatingWindowService : Service() {
             PendingIntent.getActivity(
                 this,
                 0,
-                packageManager.getLaunchIntentForPackage(packageName),
+                Intent(this, PluginActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
         )
         .build()
 
+    enum class WindowState { HIDDEN, SHOWING, MINIMIZED }
+
     companion object {
-        const val ACTION_SHOW = "com.console.module.floatingwindow.action.SHOW"
-        const val ACTION_MINIMIZE = "com.console.module.floatingwindow.action.MINIMIZE"
-        const val ACTION_EXPAND = "com.console.module.floatingwindow.action.EXPAND"
-        const val ACTION_HIDE = "com.console.module.floatingwindow.action.HIDE"
+        private val state = MutableStateFlow(WindowState.HIDDEN)
+        val windowState = state.asStateFlow()
+
         const val NOTIFICATION_ID = 0x52A1
         const val CHANNEL_ID = "com.console.module.floatingwindow.channel"
         const val MIN_W = 160

@@ -11,8 +11,8 @@ android {
         applicationId = "com.console.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -28,9 +28,6 @@ android {
 dependencies {
     implementation(project(":framework:admin"))
     implementation(project(":module:deviceinfo"))
-    implementation(project(":module:notifyshortcut"))
-    implementation(project(":module:floatingwindow"))
-    implementation(project(":module:timeterminal"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)

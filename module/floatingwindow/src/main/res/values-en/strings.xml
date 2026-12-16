@@ -14,4 +14,5 @@
     <string name="floatingwindow_double_tap_max">Double-tap title to maximize</string>
     <string name="floatingwindow_reset">Reset</string>
     <string name="floatingwindow_section_size">Window size (dp)</string>
+    <string name="floatingwindow_start_failed">Could not start the floating window</string>
 </resources>

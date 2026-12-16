@@ -16,7 +16,6 @@ android {
 
 dependencies {
     api(project(":framework:api"))
-    implementation(project(":framework:runtime"))
     implementation(project(":framework:core"))
     implementation(libs.kotlinx.coroutines.android)
 }

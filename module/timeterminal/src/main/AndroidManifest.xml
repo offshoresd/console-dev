@@ -1,9 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application>
+
+    <uses-permission android:name="com.console.app.permission.MODULE" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <queries>
+        <package android:name="com.console.app" />
+    </queries>
+
+    <application
+        android:label="@string/timeterminal_title"
+        android:theme="@style/Theme.ConsolePlugin">
         <activity
-            android:name=".TimeTerminalActivity"
-            android:exported="false"
-            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+            android:name=".PluginActivity"
+            android:exported="true"
+            android:permission="com.console.app.permission.MODULE" />
+
+        <service
+            android:name=".PluginService"
+            android:exported="true"
+            android:permission="com.console.app.permission.MODULE" />
     </application>
 </manifest>

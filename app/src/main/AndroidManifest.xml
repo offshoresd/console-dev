@@ -4,6 +4,15 @@
     <!-- 框架 admin 模块读取自身权限状态与系统组件所需（01 §1.2） -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
+    <permission android:name="com.console.app.permission.MODULE" android:protectionLevel="signature" />
+    <uses-permission android:name="com.console.app.permission.MODULE" />
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <queries>
+        <package android:name="com.console.module.notifyshortcut" />
+        <package android:name="com.console.module.floatingwindow" />
+        <package android:name="com.console.module.timeterminal" />
+    </queries>
+
     <application
         android:name=".ConsoleApplication"
         android:allowBackup="false"

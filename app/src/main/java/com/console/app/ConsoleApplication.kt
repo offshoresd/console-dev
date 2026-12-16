@@ -31,6 +31,9 @@ class ConsoleApplication : Application() {
     lateinit var core: ConsoleCore
         private set
 
+    lateinit var apkRuntime: ApkModuleRuntime
+        private set
+
     override fun onCreate() {
         super.onCreate()
         ConsoleEnv.init(this)
@@ -62,12 +65,8 @@ class ConsoleApplication : Application() {
         core.privilegeRouter = router
 
         val capabilityRequester: suspend (Capability) -> Boolean = { false }
-        core.runtimeRegistry.register(
-            ApkModuleRuntime(
-                this, core.registry, core.broker, core.ipc, core.crashGuard,
-                core.watchdog, core.modulesDir, capabilityRequester,
-            )
-        )
+        apkRuntime = ApkModuleRuntime(this, core.registry, core.crashGuard, core.watchdog, core.scope)
+        core.runtimeRegistry.register(apkRuntime)
         core.runtimeRegistry.register(
             ShadowModuleRuntime(
                 this, core.registry, core.broker, core.ipc, core.crashGuard,
@@ -88,7 +87,7 @@ class ConsoleApplication : Application() {
         )
 
         core.launchWatchdog()
-        registerBundledModules()
+        refreshModules()
     }
 
     /** 打包内置/业务模块清单（01/03/04/05/06）。 */
@@ -109,7 +108,7 @@ class ConsoleApplication : Application() {
             name = "通知栏快捷入口",
             version = "1.0.0",
             packageName = "com.console.module.notifyshortcut",
-            entry = "com.console.module.notifyshortcut.NotificationShortcutModule",
+            entry = "com.console.module.notifyshortcut.PluginActivity",
             runtime = ModuleRuntimeType.EXTERNAL_APK,
             capabilities = listOf(
                 Capability.NOTIFICATIONS_POST, Capability.APPS_QUERY, Capability.APPS_LAUNCH,
@@ -126,7 +125,7 @@ class ConsoleApplication : Application() {
             name = "悬浮窗口",
             version = "1.0.0",
             packageName = "com.console.module.floatingwindow",
-            entry = "com.console.module.floatingwindow.FloatingWindowModule",
+            entry = "com.console.module.floatingwindow.PluginActivity",
             runtime = ModuleRuntimeType.EXTERNAL_APK,
             capabilities = listOf(
                 Capability.OVERLAY_SHOW, Capability.NOTIFICATIONS_POST, Capability.TIME_SYSTEM,
@@ -144,7 +143,7 @@ class ConsoleApplication : Application() {
             name = "时间终端",
             version = "1.0.0",
             packageName = "com.console.module.timeterminal",
-            entry = "com.console.module.timeterminal.TimeTerminalModule",
+            entry = "com.console.module.timeterminal.PluginActivity",
             runtime = ModuleRuntimeType.EXTERNAL_APK,
             capabilities = listOf(
                 Capability.TIME_SYSTEM, Capability.DEVICE_INFO,
@@ -155,17 +154,33 @@ class ConsoleApplication : Application() {
         ),
     )
 
-    private fun registerBundledModules() {
+    fun refreshModules() {
         val manifests = bundledManifests()
         core.scope.launch {
             for (m in manifests) {
                 try {
-                    if (core.registry.get(m.id) == null) {
-                        core.registry.register(m)
+                    if (m.runtime == ModuleRuntimeType.EXTERNAL_APK) {
+                        val version = apkRuntime.verifiedVersion(m)
+                        if (version == null) {
+                            if (core.registry.get(m.id) != null) {
+                                apkRuntime.stop(m.id)
+                                core.registry.unregister(m.id)
+                            }
+                            continue
+                        }
+                        core.registry.register(m.copy(version = version))
+                        when (core.registry.getState(m.id)) {
+                            ModuleState.INSTALLED -> {
+                                core.registry.setState(m.id, ModuleState.VERIFIED)
+                                core.registry.setState(m.id, ModuleState.ENABLED)
+                            }
+                            ModuleState.VERIFIED -> core.registry.setState(m.id, ModuleState.ENABLED)
+                            else -> Unit
+                        }
+                    } else {
+                        if (core.registry.get(m.id) == null) core.registry.register(m)
+                        if (core.registry.getState(m.id) != ModuleState.DISABLED) core.installBundled(m.id)
                     }
-                    // 用户手动禁用后重启不自动启用
-                    if (core.registry.getState(m.id) == ModuleState.DISABLED) continue
-                    core.installBundled(m.id)
                 } catch (_: Throwable) {
                 }
             }

@@ -1,6 +1,5 @@
 package com.console.module.floatingwindow
 
-import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +25,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -53,17 +53,18 @@ private val COLOR_IDLE = Color(0xFF9AA0A6)
 fun FloatingWindowScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val store = remember { FloatingWindowStore(context) }
-    val facade = remember { FloatingWindowFacadeImpl }
+    val commands = remember(context) { FloatingWindowCommands(context) }
     var width by remember { mutableFloatStateOf(store.widthDp().toFloat()) }
     var height by remember { mutableFloatStateOf(store.heightDp().toFloat()) }
     var doubleTap by remember { mutableStateOf(store.doubleTapMax()) }
     var permission by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
-    var showing by remember { mutableStateOf(store.readShowing()) }
+    val windowState by FloatingWindowService.windowState.collectAsState()
+    val showing = windowState != FloatingWindowService.WindowState.HIDDEN
+    var startFailed by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         while (true) {
             permission = Settings.canDrawOverlays(context)
-            showing = store.readShowing()
             delay(1000L)
         }
     }
@@ -75,6 +76,7 @@ fun FloatingWindowScreen(modifier: Modifier = Modifier) {
     }
     val statusText = when {
         !permission -> stringResource(R.string.floatingwindow_permission_required)
+        windowState == FloatingWindowService.WindowState.MINIMIZED -> stringResource(R.string.floatingwindow_status_minimized)
         showing -> stringResource(R.string.floatingwindow_status_showing)
         else -> stringResource(R.string.floatingwindow_status_hidden)
     }
@@ -107,13 +109,8 @@ fun FloatingWindowScreen(modifier: Modifier = Modifier) {
                     )
                     Button(onClick = {
                         try {
-                            context.startActivity(
-                                Intent(
-                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                    android.net.Uri.parse("package:" + context.packageName),
-                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            )
-                        } catch (_: Throwable) {
+                            context.startActivity(commands.overlayPermissionIntent())
+                        } catch (_: android.content.ActivityNotFoundException) {
                         }
                     }) { Text(stringResource(R.string.floatingwindow_grant)) }
                 }
@@ -123,22 +120,18 @@ fun FloatingWindowScreen(modifier: Modifier = Modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = {
-                    val r = facade.show(
-                        FloatingWindowConfig(
-                            title = "悬浮窗",
-                            widthDp = width.roundToInt(),
-                            heightDp = height.roundToInt(),
-                        )
+                    startFailed = !commands.show(
+                        FloatingWindowConfig(widthDp = width.roundToInt(), heightDp = height.roundToInt())
                     )
-                    showing = r is ShowResult.Shown
                 },
                 enabled = permission,
             ) { Text(stringResource(R.string.floatingwindow_show)) }
 
-            OutlinedButton(onClick = {
-                facade.hide()
-                showing = false
-            }, enabled = showing) { Text(stringResource(R.string.floatingwindow_hide)) }
+            OutlinedButton(onClick = { commands.hide() }, enabled = showing) { Text(stringResource(R.string.floatingwindow_hide)) }
+        }
+
+        if (startFailed) {
+            Text(stringResource(R.string.floatingwindow_start_failed), color = MaterialTheme.colorScheme.error)
         }
 
         Card {

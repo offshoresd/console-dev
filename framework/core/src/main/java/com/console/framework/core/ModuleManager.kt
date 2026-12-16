@@ -32,7 +32,7 @@ class ModuleManager(private val core: ConsoleCore) {
     suspend fun start(moduleId: String): StartResult = mutex.withLock {
         val state = core.registry.getState(moduleId)
         if (state == ModuleState.RUNNING) return StartResult.AlreadyRunning
-        if (state != ModuleState.ENABLED) return StartResult.NotEnabled
+        if (!state.canStart || core.policy.isKillSwitchActive()) return StartResult.NotEnabled
         val manifest = core.registry.get(moduleId) ?: return StartResult.Failed("UNKNOWN_MODULE")
         val runtime = core.runtimeRegistry.forManifest(manifest)
             ?: return StartResult.Failed("NO_RUNTIME")
@@ -65,6 +65,16 @@ class ModuleManager(private val core: ConsoleCore) {
         val runtime = core.runtimeRegistry.forManifest(manifest)
             ?: return UninstallResult.Failed("NO_RUNTIME")
         try {
+            if (manifest.runtime != com.console.framework.api.ModuleRuntimeType.BUILTIN &&
+                manifest.runtime != com.console.framework.api.ModuleRuntimeType.EXTERNAL_APK) {
+                return UninstallResult.Failed("UNSUPPORTED_RUNTIME")
+            }
+            if (manifest.runtime == com.console.framework.api.ModuleRuntimeType.EXTERNAL_APK) {
+                return UninstallResult.Failed("USE_SYSTEM_UNINSTALL")
+            }
+            if (manifest.runtime == com.console.framework.api.ModuleRuntimeType.BUILTIN) {
+                return UninstallResult.Failed("BUILTIN_DISABLE_ONLY")
+            }
             val state = core.registry.getState(moduleId)
             if (state == ModuleState.RUNNING) {
                 runtime.stop(moduleId)
@@ -88,7 +98,8 @@ class ModuleManager(private val core: ConsoleCore) {
     /** 把已注册（REGISTERED/INSTALLED）的打包模块安装注册后激活。 */
     suspend fun installBundled(moduleId: String): Boolean = mutex.withLock {
         val manifest = core.registry.get(moduleId) ?: return false
-        val rt = core.runtimeRegistry.forManifest(manifest) ?: return false
+        if (manifest.runtime != com.console.framework.api.ModuleRuntimeType.BUILTIN) return false
+        core.runtimeRegistry.forManifest(manifest) ?: return false
         if (core.registry.getState(moduleId) == ModuleState.UNKNOWN ||
             core.registry.getState(moduleId) == ModuleState.INSTALLED
         ) {

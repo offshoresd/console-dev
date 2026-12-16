@@ -21,4 +21,7 @@
     <string name="notifyshortcut_move_up">Move up</string>
     <string name="notifyshortcut_move_down">Move down</string>
     <string name="notifyshortcut_main">Main entry</string>
+    <string name="notifyshortcut_start">Start notification</string>
+    <string name="notifyshortcut_stop">Stop notification</string>
+    <string name="notifyshortcut_start_failed">Could not start the notification</string>
 </resources>

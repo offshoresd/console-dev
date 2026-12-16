@@ -21,4 +21,7 @@
     <string name="notifyshortcut_move_up">上移</string>
     <string name="notifyshortcut_move_down">下移</string>
     <string name="notifyshortcut_main">主入口</string>
+    <string name="notifyshortcut_start">启动通知</string>
+    <string name="notifyshortcut_stop">停止通知</string>
+    <string name="notifyshortcut_start_failed">通知启动失败</string>
 </resources>

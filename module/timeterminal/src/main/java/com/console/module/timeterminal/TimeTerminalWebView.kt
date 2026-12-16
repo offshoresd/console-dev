@@ -26,6 +26,7 @@ import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
 import java.io.ByteArrayInputStream
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 
 /**
  * 时间终端 WebView 薄壳（05 §4）：
@@ -37,24 +38,21 @@ object TimeTerminalWeb {
     const val ASSET_PREFIX = "/assets/timeterminal/"
     const val JS_BRIDGE = "AndroidTimeTerminal"
 
-    fun startUrl(
-        embed: Boolean,
-        lang: String,
-        theme: String = "light",
-        env: String = "standalone",
-    ): String =
-        "https://$HOST/assets/timeterminal/index.html?embed=${if (embed) 1 else 0}&lang=$lang&env=$env&theme=$theme"
+    fun startUrl(lang: String): String = "https://$HOST${ASSET_PREFIX}index.html?lang=$lang&env=plugin"
 }
 
-class TimeTerminalBridge(private val context: Context) {
+private class TimeTerminalBridge(private val context: Context) {
 
     private val io = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
+    @Volatile private var released = false
 
     @JavascriptInterface
     fun copyText(text: String?) {
+        if (released) return
         val t = (text ?: "").take(4096)
         main.post {
+            if (released) return@post
             try {
                 val cm = context.getSystemService(ClipboardManager::class.java)
                 cm?.setPrimaryClip(ClipData.newPlainText("timeterminal", t))
@@ -65,6 +63,7 @@ class TimeTerminalBridge(private val context: Context) {
 
     @JavascriptInterface
     fun haptic(ms: Int) {
+        if (released) return
         try {
             val v = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 context.getSystemService(VibratorManager::class.java)?.defaultVibrator
@@ -87,49 +86,43 @@ class TimeTerminalBridge(private val context: Context) {
     @JavascriptInterface
     fun saveText(fileName: String?, content: String?) {
         val raw = content ?: return
-        if (raw.length > 1_048_576) return
+        if (released || raw.length > 1_048_576) return
         val safe = sanitizeName(fileName ?: "export.txt")
-        io.execute {
-            try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    val values = ContentValues().apply {
-                        put(MediaStore.Downloads.DISPLAY_NAME, safe)
-                        put(MediaStore.Downloads.MIME_TYPE, "text/plain")
-                        put(
-                            MediaStore.Downloads.RELATIVE_PATH,
-                            Environment.DIRECTORY_DOWNLOADS + "/TimeTerminal",
-                        )
-                    }
-                    val resolver = context.contentResolver
-                    val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                    if (uri != null) {
-                        resolver.openOutputStream(uri)?.use { it.write(raw.toByteArray()) }
-                        main.post {
-                            Toast.makeText(
-                                context,
-                                R.string.timeterminal_exported,
-                                Toast.LENGTH_SHORT,
-                            ).show()
+        try {
+            io.execute {
+                val exported = try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        val resolver = context.contentResolver
+                        val values = ContentValues().apply {
+                            put(MediaStore.Downloads.DISPLAY_NAME, safe)
+                            put(MediaStore.Downloads.MIME_TYPE, if (safe.endsWith(".json", ignoreCase = true)) "application/json" else "text/plain")
+                            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/TimeTerminal")
+                            put(MediaStore.Downloads.IS_PENDING, 1)
                         }
+                        val uri = checkNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values))
+                        try {
+                            checkNotNull(resolver.openOutputStream(uri)).use { it.write(raw.toByteArray()) }
+                            resolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
+                        } catch (e: Exception) {
+                            resolver.delete(uri, null, null)
+                            throw e
+                        }
+                        true
+                    } else {
+                        false
                     }
-                } else {
-                    main.post {
-                        Toast.makeText(
-                            context,
-                            R.string.timeterminal_export_failed,
-                            Toast.LENGTH_SHORT,
-                        ).show()
-                    }
+                } catch (_: Exception) {
+                    false
                 }
-            } catch (_: Throwable) {
                 main.post {
-                    Toast.makeText(
-                        context,
-                        R.string.timeterminal_export_failed,
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    if (!released) {
+                        val label = if (exported) R.string.timeterminal_exported else R.string.timeterminal_export_failed
+                        Toast.makeText(context, label, Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
+        } catch (_: RejectedExecutionException) {
+            // The owning WebView was destroyed while JS was dispatching the call.
         }
     }
 
@@ -141,29 +134,38 @@ class TimeTerminalBridge(private val context: Context) {
     }
 
     fun release() {
-        io.shutdownNow()
+        released = true
+        main.removeCallbacksAndMessages(null)
+        io.shutdown()
     }
 }
 
-class FileChooserHolder {
+internal class FileChooserHolder {
     var callback: ValueCallback<Array<Uri>>? = null
     fun onResult(uris: Array<Uri>?) {
-        callback?.onReceiveValue(uris)
+        val pending = callback
         callback = null
+        pending?.onReceiveValue(uris)
     }
 }
 
 @SuppressLint("SetJavaScriptEnabled")
-fun createTimeTerminalWebView(
+internal fun createTimeTerminalWebView(
     context: Context,
-    embed: Boolean,
     lang: String,
+    theme: String,
     holder: FileChooserHolder,
-    onFileChooser: ((WebChromeClient.FileChooserParams) -> Unit)? = null,
-    theme: String = "light",
-    env: String = "standalone",
+    onFileChooser: (WebChromeClient.FileChooserParams) -> Unit,
 ): WebView {
-    val webView = WebView(context)
+    val bridge = TimeTerminalBridge(context)
+    val webView = object : WebView(context) {
+        override fun destroy() {
+            stopLoading()
+            removeJavascriptInterface(TimeTerminalWeb.JS_BRIDGE)
+            bridge.release()
+            super.destroy()
+        }
+    }
     val settings: WebSettings = webView.settings
     settings.javaScriptEnabled = true
     settings.domStorageEnabled = true
@@ -186,8 +188,12 @@ fun createTimeTerminalWebView(
             view: WebView,
             request: WebResourceRequest,
         ): WebResourceResponse {
-            val res = loader.shouldInterceptRequest(request.url)
-            return res ?: WebResourceResponse(
+            val url = request.url
+            val response = if (url.scheme == "https" && url.host == TimeTerminalWeb.HOST &&
+                url.path?.startsWith(TimeTerminalWeb.ASSET_PREFIX) == true) {
+                loader.shouldInterceptRequest(url)
+            } else null
+            return response ?: WebResourceResponse(
                 "text/plain", "utf-8", 404, "Not Found", emptyMap(),
                 ByteArrayInputStream(ByteArray(0)),
             )
@@ -195,12 +201,15 @@ fun createTimeTerminalWebView(
 
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val url = request.url
-            return !(url.host == TimeTerminalWeb.HOST &&
-                (url.path ?: "").startsWith(TimeTerminalWeb.ASSET_PREFIX))
+            return url.scheme != "https" || url.host != TimeTerminalWeb.HOST ||
+                url.path != "${TimeTerminalWeb.ASSET_PREFIX}index.html"
         }
 
         override fun onPageFinished(view: WebView, url: String) {
-            injectI18n(view, context, lang)
+            if (Uri.parse(url).host == TimeTerminalWeb.HOST) {
+                injectI18n(view, context, lang)
+                view.evaluateJavascript("window.__ttSetSystemTheme && window.__ttSetSystemTheme('$theme')", null)
+            }
         }
     }
 
@@ -210,24 +219,21 @@ fun createTimeTerminalWebView(
             filePathCallback: ValueCallback<Array<Uri>>,
             fileChooserParams: FileChooserParams,
         ): Boolean {
-            val chooser = onFileChooser
-            if (chooser == null) {
-                filePathCallback.onReceiveValue(null)
-                return false
-            }
+            holder.onResult(null)
             holder.callback = filePathCallback
-            return try {
-                chooser(fileChooserParams)
-                true
-            } catch (_: Throwable) {
+            try {
+                onFileChooser(fileChooserParams)
+            } catch (_: android.content.ActivityNotFoundException) {
                 holder.onResult(null)
-                false
+            } catch (_: SecurityException) {
+                holder.onResult(null)
             }
+            return true
         }
     }
 
-    webView.addJavascriptInterface(TimeTerminalBridge(context), TimeTerminalWeb.JS_BRIDGE)
-    webView.loadUrl(TimeTerminalWeb.startUrl(embed, lang, theme, env))
+    webView.addJavascriptInterface(bridge, TimeTerminalWeb.JS_BRIDGE)
+    webView.loadUrl(TimeTerminalWeb.startUrl(lang))
     return webView
 }
 
@@ -238,21 +244,5 @@ private fun injectI18n(webView: WebView, context: Context, lang: String) {
         val js = "window.__ttI18n && window.__ttI18n('$lang', $json)"
         webView.evaluateJavascript(js, null)
     } catch (_: Throwable) {
-    }
-}
-
-
-/** 控制台主题设置（console_prefs.theme: light/dark/system）→ 实际亮暗。 */
-fun resolveConsoleTheme(context: Context): String {
-    val prefs = context.getSharedPreferences("console_prefs", Context.MODE_PRIVATE)
-    val t = prefs.getString("theme", "system") ?: "system"
-    return when (t) {
-        "dark" -> "dark"
-        "light" -> "light"
-        else -> {
-            val mode = context.resources.configuration.uiMode and
-                android.content.res.Configuration.UI_MODE_NIGHT_MASK
-            if (mode == android.content.res.Configuration.UI_MODE_NIGHT_YES) "dark" else "light"
-        }
     }
 }

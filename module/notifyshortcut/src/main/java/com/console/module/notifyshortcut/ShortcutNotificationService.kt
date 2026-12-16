@@ -1,13 +1,19 @@
 package com.console.module.notifyshortcut
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * 常驻通知前台服务（03 §3）：foregroundServiceType=specialUse；低重要性、
@@ -23,15 +29,22 @@ class ShortcutNotificationService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val entries = ShortcutStore(this).load()
-        if (entries.isEmpty()) {
-            stopSelf()
+        startForeground(NOTIFICATION_ID, buildNotification(entries))
+        if (entries.isEmpty() || !hasNotificationPermission(this)) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf(startId)
             return START_NOT_STICKY
         }
-        startForeground(NOTIFICATION_ID, buildNotification(entries))
+        runningState.value = true
         return START_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onDestroy() {
+        runningState.value = false
+        super.onDestroy()
+    }
 
     private fun createChannel() {
         val nm = getSystemService(NotificationManager::class.java) ?: return
@@ -47,17 +60,17 @@ class ShortcutNotificationService : Service() {
     }
 
     private fun buildNotification(entries: List<NotificationShortcutEntry>): Notification {
-        val main = entries.firstOrNull { it.requestCode == 0 } ?: entries.first()
+        val main = entries.firstOrNull()
         val b = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_shortcut)
             .setContentTitle(getString(R.string.notifyshortcut_notification_title))
-            .setContentText(main.title)
+            .setContentText(main?.title)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setAutoCancel(false)
             .setShowWhen(false)
-            .setContentIntent(proxyIntent(main.packageName, main.requestCode))
+        if (main != null) b.setContentIntent(proxyIntent(main.packageName, main.requestCode))
 
         for (e in entries.filter { it.requestCode in 1..3 }) {
             b.addAction(0, e.title, proxyIntent(e.packageName, e.requestCode))
@@ -79,6 +92,30 @@ class ShortcutNotificationService : Service() {
     }
 
     companion object {
+        private val runningState = MutableStateFlow(false)
+        val running = runningState.asStateFlow()
+
+        fun hasNotificationPermission(context: Context): Boolean = Build.VERSION.SDK_INT < 33 ||
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+        fun requestStart(context: Context, entries: List<NotificationShortcutEntry>): Boolean {
+            if (entries.isEmpty() || !hasNotificationPermission(context)) return false
+            return try {
+                context.startForegroundService(Intent(context, ShortcutNotificationService::class.java)) != null
+            } catch (_: IllegalStateException) {
+                false
+            } catch (_: SecurityException) {
+                false
+            }
+        }
+
+        fun requestStop(context: Context): Boolean = try {
+            context.stopService(Intent(context, ShortcutNotificationService::class.java))
+            true // Stopping an already stopped service is also a success.
+        } catch (_: SecurityException) {
+            false
+        }
+
         const val NOTIFICATION_ID = 0x51A1
         const val CHANNEL_ID = "com.console.module.notifyshortcut.channel"
     }

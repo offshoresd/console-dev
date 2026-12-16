@@ -1,9 +1,7 @@
 package com.console.module.notifyshortcut
 
 import android.Manifest
-import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -45,6 +43,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,31 +65,13 @@ private val COLOR_OK = Color(0xFF188038)
 private val COLOR_WARN = Color(0xFFF9AB00)
 private val COLOR_IDLE = Color(0xFF9AA0A6)
 
-private fun syncService(context: Context, entries: List<NotificationShortcutEntry>) {
-    val intent = Intent(context, ShortcutNotificationService::class.java)
-    if (entries.isEmpty()) {
-        context.stopService(intent)
-        return
-    }
-    val granted = Build.VERSION.SDK_INT < 33 ||
-        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-    if (granted) {
-        context.startForegroundService(intent)
-    }
-}
-
 @Composable
 fun NotifyShortcutScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val store = remember { ShortcutStore(context) }
     var entries by remember { mutableStateOf(store.load()) }
-    var permissionGranted by remember {
-        mutableStateOf(
-            Build.VERSION.SDK_INT < 33 ||
-                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
-                PackageManager.PERMISSION_GRANTED
-        )
-    }
+    var permissionGranted by remember { mutableStateOf(ShortcutNotificationService.hasNotificationPermission(context)) }
+    val running by ShortcutNotificationService.running.collectAsState()
     var pendingDelete by remember { mutableStateOf<NotificationShortcutEntry?>(null) }
     var showPicker by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -102,14 +83,18 @@ fun NotifyShortcutScreen(modifier: Modifier = Modifier) {
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         permissionGranted = granted
-        if (granted) syncService(context, entries)
+        if (granted && entries.isNotEmpty()) ShortcutNotificationService.requestStart(context, entries)
     }
 
     fun apply(list: List<NotificationShortcutEntry>) {
         val normalized = store.normalize(list)
         store.save(normalized)
         entries = normalized
-        syncService(context, normalized)
+        if (normalized.isEmpty()) {
+            ShortcutNotificationService.requestStop(context)
+        } else {
+            ShortcutNotificationService.requestStart(context, normalized)
+        }
     }
 
     fun delete(target: NotificationShortcutEntry) {
@@ -127,12 +112,12 @@ fun NotifyShortcutScreen(modifier: Modifier = Modifier) {
 
     val statusColor = when {
         !permissionGranted -> COLOR_WARN
-        entries.isNotEmpty() -> COLOR_OK
+        running -> COLOR_OK
         else -> COLOR_IDLE
     }
     val statusText = when {
         !permissionGranted -> stringResource(R.string.notifyshortcut_permission_missing)
-        entries.isNotEmpty() -> stringResource(R.string.notifyshortcut_running)
+        running -> stringResource(R.string.notifyshortcut_running)
         else -> stringResource(R.string.notifyshortcut_stopped)
     }
 
@@ -194,6 +179,21 @@ fun NotifyShortcutScreen(modifier: Modifier = Modifier) {
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
+                }
+            }
+
+            if (permissionGranted && entries.isNotEmpty()) {
+                item {
+                    val startError = stringResource(R.string.notifyshortcut_start_failed)
+                    TextButton(onClick = {
+                        if (running) {
+                            ShortcutNotificationService.requestStop(context)
+                        } else if (!ShortcutNotificationService.requestStart(context, entries)) {
+                            scope.launch { snackbarHostState.showSnackbar(startError) }
+                        }
+                    }) {
+                        Text(stringResource(if (running) R.string.notifyshortcut_stop else R.string.notifyshortcut_start))
                     }
                 }
             }

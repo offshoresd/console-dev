@@ -24,7 +24,7 @@ jobs:
         run: gradle :framework:core:testDebugUnitTest :module:floatingwindow:testDebugUnitTest --no-daemon --stacktrace
 
       - name: Assemble debug APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+        run: gradle :app:assembleDebug :module:notifyshortcut:assembleDebug :module:floatingwindow:assembleDebug :module:timeterminal:assembleDebug --no-daemon --stacktrace
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -32,5 +32,6 @@ jobs:
           name: console-debug-apk
           path: |
             app/build/outputs/apk/debug/*.apk
+            module/*/build/outputs/apk/debug/*.apk
             **/build/reports/**
           if-no-files-found: warn

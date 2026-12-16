@@ -138,6 +138,8 @@ fun stateLabel(state: ModuleState): String = stringResource(
 fun ConsoleRoot(
     core: ConsoleCore,
     moduleScreens: Map<String, ModuleScreenSlot> = emptyMap(),
+    onScanModules: () -> Unit = {},
+    openExternalModule: (com.console.framework.api.ModuleManifest) -> Boolean = { false },
 ) {
     val context = LocalContext.current
     var route by remember { mutableStateOf<ConsoleRoute>(ConsoleRoute.Home) }
@@ -219,17 +221,7 @@ fun ConsoleRoot(
                     if (route is ConsoleRoute.Home) {
                         ExtendedFloatingActionButton(
                             onClick = {
-                                scope.launch {
-                                    var n = 0
-                                    val list = core.registry.list(ModuleFilter(includeHidden = true))
-                                    for (m in list) {
-                                        val st = core.registry.getState(m.id)
-                                        if (st == ModuleState.INSTALLED || st == ModuleState.VERIFIED) {
-                                            if (core.installBundled(m.id)) n++
-                                        }
-                                    }
-                                    showMessage("$n")
-                                }
+                                onScanModules()
                             },
                             icon = { Icon(Icons.Default.Add, contentDescription = null) },
                             text = { Text(stringResource(R.string.console_home_install)) },
@@ -256,7 +248,16 @@ fun ConsoleRoot(
                             if (slot != null) {
                                 slot.content { route = ConsoleRoute.Home }
                             } else {
-                                Text(stringResource(R.string.console_home_empty))
+                                val unavailable = stringResource(R.string.console_home_empty)
+                                LaunchedEffect(r.moduleId) {
+                                    val manifest = core.registry.get(r.moduleId)
+                                    val state = core.registry.getState(r.moduleId)
+                                    if (manifest == null || (!state.canStart && state != ModuleState.RUNNING) ||
+                                        core.policy.isKillSwitchActive() || !openExternalModule(manifest)) {
+                                        showMessage(unavailable)
+                                    }
+                                    route = ConsoleRoute.Home
+                                }
                             }
                         }
                         is ConsoleRoute.Settings -> SettingsScreen(

@@ -31,9 +31,9 @@ class ModuleStateMachineTest {
         assertFalse(ModuleState.UNKNOWN.canTransitionTo(ModuleState.RUNNING))
     }
 
-    @Test fun can_start_only_when_enabled() {
+    @Test fun can_start_when_enabled_or_stopped() {
         for (s in ModuleState.entries) {
-            if (s == ModuleState.ENABLED) assertTrue(s.canStart) else assertFalse(s.canStart)
+            if (s == ModuleState.ENABLED || s == ModuleState.STOPPED) assertTrue(s.canStart) else assertFalse(s.canStart)
         }
     }
 }

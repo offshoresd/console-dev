@@ -29,7 +29,7 @@ enum class ModuleState {
         REMOVED -> false
     }
 
-    /** 仅 ENABLED 可 start（01 §3.2 状态约束）。 */
-    val canStart: Boolean get() = this == ENABLED
+    /** 与状态迁移表一致：已启用、已停止均可以开始。 */
+    val canStart: Boolean get() = this == ENABLED || this == STOPPED
     val isTerminal: Boolean get() = this == REMOVED
 }

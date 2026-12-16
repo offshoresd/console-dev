@@ -51,7 +51,7 @@ abstract class BundledModuleRuntime(
             ?: return StartResult.Failed("UNKNOWN_MODULE")
         val state = registry.getState(moduleId)
         if (state == ModuleState.RUNNING) return StartResult.AlreadyRunning
-        if (state != ModuleState.ENABLED) return StartResult.NotEnabled
+        if (!state.canStart) return StartResult.NotEnabled
         if (hosts.containsKey(moduleId)) return StartResult.AlreadyRunning
 
         val sandbox = File(sandboxRoot, "$moduleId/data").apply { mkdirs() }

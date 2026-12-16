@@ -13,8 +13,6 @@ class FloatingWindowStore(context: Context) {
     fun x(): Int = prefs.getInt(KEY_X, 0)
     fun y(): Int = prefs.getInt(KEY_Y, 120)
     fun doubleTapMax(): Boolean = prefs.getBoolean(KEY_DTAP, true)
-    fun readShowing(): Boolean = prefs.getBoolean(KEY_SHOWING, false)
-    fun minimized(): Boolean = prefs.getBoolean(KEY_MIN, false)
 
     fun saveConfig(c: FloatingWindowConfig, x: Int?, y: Int?) {
         val edit = prefs.edit()
@@ -36,8 +34,6 @@ class FloatingWindowStore(context: Context) {
         prefs.edit().putInt(KEY_X, x).putInt(KEY_Y, y).apply()
     }
 
-    fun setShowing(showing: Boolean) = prefs.edit().putBoolean(KEY_SHOWING, showing).apply()
-    fun setMinimized(minimized: Boolean) = prefs.edit().putBoolean(KEY_MIN, minimized).apply()
     fun setDoubleTapMax(enabled: Boolean) = prefs.edit().putBoolean(KEY_DTAP, enabled).apply()
 
     companion object {
@@ -47,7 +43,5 @@ class FloatingWindowStore(context: Context) {
         private const val KEY_X = "x"
         private const val KEY_Y = "y"
         private const val KEY_DTAP = "double_tap_max"
-        private const val KEY_SHOWING = "showing"
-        private const val KEY_MIN = "minimized"
     }
 }

@@ -14,4 +14,5 @@
     <string name="floatingwindow_double_tap_max">双击标题栏最大化</string>
     <string name="floatingwindow_reset">恢复默认</string>
     <string name="floatingwindow_section_size">窗口尺寸（dp）</string>
+    <string name="floatingwindow_start_failed">悬浮窗启动失败</string>
 </resources>

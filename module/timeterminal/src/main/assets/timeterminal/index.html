@@ -541,7 +541,7 @@ function shift(h,hue,sat,lig){const[h0,s0,l0]=rgbHsl(...hexRgb(h));return hslHex
 /* ================= 主题 ================= */
 function applyTheme(){
   const sc=SCHEMES[S.scheme]||SCHEMES.violet;
-  const dark=S.mode==='dark'||(S.mode==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
+  const dark=S.mode==='dark'||(S.mode==='auto'&&(window.__ttSystemTheme ? window.__ttSystemTheme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches));
   const p=dark?sc.dark:sc.light;
   const accent=S.accent||p.a;
   const v={};
@@ -1092,7 +1092,12 @@ applyTheme();buildSettingsUI();buildCards();cdPresetBuild();tick();schedule();
     document.head.appendChild(st);
   }
 
-  if (env === 'console') {
+  window.__ttSetSystemTheme = function(mode) {
+    window.__ttSystemTheme = mode;
+    if (S.mode === 'auto') applyTheme();
+  };
+
+  if (env === 'console' || env === 'plugin') {
     var css = ''
       + 'html[data-env="console"] .appbar{display:none!important}'
       + 'html[data-env="console"]{--shape-xs:4px!important;--shape-sm:8px!important;--shape-md:8px!important;--shape-lg:8px!important;--shape-xl:8px!important;--mono:ui-monospace,"Roboto Mono",monospace!important}'
@@ -1101,7 +1106,7 @@ applyTheme();buildSettingsUI();buildCards();cdPresetBuild();tick();schedule();
       + 'html[data-env="console"][data-mode="dark"]{--bg:#202124!important;--on-bg:#E8EAED!important;--surface:#292A2D!important;--on-surface:#E8EAED!important;--surface-variant:#3C4043!important;--on-surface-variant:#9AA0A6!important;--surface-container-lowest:#1E1F21!important;--surface-container-low:#242528!important;--surface-container:#292A2D!important;--surface-container-high:#303134!important;--surface-container-highest:#3C4043!important;--outline:#3C4043!important;--outline-variant:#5F6368!important;--primary:#8AB4F8!important;--on-primary:#202124!important;--primary-container:#1F3A5F!important;--on-primary-container:#D2E3FC!important;--secondary:#9AA0A6!important;--on-secondary:#202124!important;--secondary-container:#3C4043!important;--on-secondary-container:#E8EAED!important;--tertiary:#81C995!important;--error:#F28B82!important;--on-error:#202124!important;--error-container:#5C1713!important;--on-error-container:#FAD2CF!important;--inverse-surface:#E8EAED!important;--inverse-on-surface:#202124!important;--glow:rgba(138,180,248,.10)!important}';
     var styleEl = document.createElement('style');
     styleEl.id = 'tt-console-env';
-    styleEl.textContent = css;
+    styleEl.textContent = env === 'plugin' ? css.replace(/data-env="console"/g, 'data-env="plugin"').replace('html[data-env="plugin"] .appbar{display:none!important}', '') : css;
     document.head.appendChild(styleEl);
     if (theme) {
       try {

@@ -5,20 +5,10 @@ import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.runtime.Composable
 import com.console.framework.admin.ConsolePrefs
 import com.console.framework.admin.ConsoleRoot
 import com.console.framework.admin.ModuleScreenSlot
 import com.console.module.deviceinfo.DeviceInfoScreen
-import com.console.module.floatingwindow.FloatingWindowScreen
-import com.console.module.notifyshortcut.NotifyShortcutScreen
-import com.console.module.timeterminal.TimeTerminalControl
-import com.console.module.timeterminal.TimeTerminalScreen
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
@@ -44,39 +34,24 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val app = application as ConsoleApplication
         val core = app.core
-        // 时间终端页面控制桥（会话内对象，不跨 Activity 保存）
-        val ttControl = TimeTerminalControl()
-        val screens = mapOf(
-            "deviceinfo" to ModuleScreenSlot(
-                content = { _ -> DeviceInfoScreen(provider = core.deviceInfo) },
-            ),
-            "notifyshortcut" to ModuleScreenSlot(
-                content = { _ -> NotifyShortcutScreen() },
-            ),
-            "floatingwindow" to ModuleScreenSlot(
-                content = { _ -> FloatingWindowScreen() },
-            ),
-            "timeterminal" to ModuleScreenSlot(
-                content = { onExit ->
-                    TimeTerminalScreen(
-                        embed = false,
-                        onExit = onExit,
-                        controller = ttControl,
-                    )
-                },
-                actions = {
-                    // 对应页面原顶栏的两个功能：复制全部 / 打开设置
-                    IconButton(onClick = { ttControl.copyAll() }) {
-                        Icon(Icons.Default.ContentCopy, contentDescription = null)
-                    }
-                    IconButton(onClick = { ttControl.openSettings() }) {
-                        Icon(Icons.Default.Settings, contentDescription = null)
-                    }
-                },
-            ),
-        )
+        val screens = mapOf("deviceinfo" to ModuleScreenSlot(content = { _ ->
+            DeviceInfoScreen(provider = core.deviceInfo)
+        }))
         setContent {
-            ConsoleRoot(core = core, moduleScreens = screens)
+            ConsoleRoot(core = core, moduleScreens = screens, onScanModules = app::refreshModules,
+                openExternalModule = { manifest ->
+                    manifest.runtime == com.console.framework.api.ModuleRuntimeType.EXTERNAL_APK &&
+                        app.apkRuntime.verifiedVersion(manifest) != null && runCatching {
+                            startActivity(android.content.Intent().setClassName(manifest.packageName, manifest.entry)
+                                .putExtra("com.console.app.extra.LANGUAGE", ConsolePrefs.language(this))
+                                .putExtra("com.console.app.extra.THEME", ConsolePrefs.theme(this)))
+                        }.isSuccess
+                })
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        (application as ConsoleApplication).refreshModules()
     }
 }
