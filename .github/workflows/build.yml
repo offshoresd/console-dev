@@ -20,6 +20,9 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Unit tests
+        run: gradle :framework:core:testDebugUnitTest :module:floatingwindow:testDebugUnitTest --no-daemon --stacktrace
+
       - name: Assemble debug APK
         run: gradle :app:assembleDebug --no-daemon --stacktrace
 
