@@ -14,6 +14,20 @@ android {
         versionCode = 2
         versionName = "1.1.0"
     }
+    signingConfigs {
+        create("release") {
+            storeFile = file(System.getenv("KEYSTORE_PATH") ?: "signing/console-release.jks")
+            storePassword = System.getenv("KEYSTORE_PASS") ?: "consolepwd123"
+            keyAlias = System.getenv("KEYSTORE_ALIAS") ?: "console"
+            keyPassword = System.getenv("KEY_PASS") ?: "consolepwd123"
+        }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

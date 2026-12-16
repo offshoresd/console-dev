@@ -20,18 +20,39 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Decode keystore
+        run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > signing/console-release.jks
+
       - name: Unit tests
         run: gradle :framework:core:testDebugUnitTest :module:floatingwindow:testDebugUnitTest --no-daemon --stacktrace
 
-      - name: Assemble debug APK
-        run: gradle :app:assembleDebug :module:notifyshortcut:assembleDebug :module:floatingwindow:assembleDebug :module:timeterminal:assembleDebug --no-daemon --stacktrace
+      - name: Assemble release APKs
+        run: gradle :app:assembleRelease :module:notifyshortcut:assembleRelease :module:floatingwindow:assembleRelease :module:timeterminal:assembleRelease --no-daemon --stacktrace
+        env:
+          KEYSTORE_PATH: signing/console-release.jks
+          KEYSTORE_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEY_PASS: ${{ secrets.KEY_PASS }}
+
+      - name: Verify signatures match
+        run: |
+          SDK=$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)
+          SIGS=()
+          for apk in app/build/outputs/apk/release/*.apk module/*/build/outputs/apk/release/*.apk; do
+            sig=$($SDK/apksigner verify --print-certs "$apk" 2>/dev/null | grep 'SHA-256' | awk '{print $NF}' | head -1)
+            echo "$apk: $sig"
+            SIGS+=("$sig")
+          done
+          UNIQUE=$(printf '%s\n' "${SIGS[@]}" | sort -u | grep -c .)
+          [ "$UNIQUE" -eq 1 ] && echo "All signatures match" || (echo "SIGNATURE MISMATCH" && exit 1)
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: console-debug-apk
+          name: console-release-apks
           path: |
-            app/build/outputs/apk/debug/*.apk
-            module/*/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
+            module/*/build/outputs/apk/release/*.apk
             **/build/reports/**
           if-no-files-found: warn
