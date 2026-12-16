@@ -7,4 +7,5 @@
     <string name="applauncher_empty">没有找到应用</string>
     <string name="applauncher_launch_failed">启动失败</string>
     <string name="applauncher_app_info">应用信息</string>
+    <string name="applauncher_refresh">刷新</string>
 </resources>

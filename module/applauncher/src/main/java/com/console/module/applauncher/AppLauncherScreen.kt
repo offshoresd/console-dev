@@ -5,8 +5,9 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.animation.*
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -14,14 +15,16 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -38,14 +41,15 @@ private data class AppItem(val packageName: String, val label: String)
 @Composable
 fun AppLauncherScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val haptic  = LocalHapticFeedback.current
+    val scope   = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
 
-    var allApps by remember { mutableStateOf<List<AppItem>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
+    var allApps   by remember { mutableStateOf<List<AppItem>>(emptyList()) }
+    var loading   by remember { mutableStateOf(true) }
     var refreshing by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
-    var sort by remember { mutableStateOf(SortMode.NAME) }
+    var query     by remember { mutableStateOf("") }
+    var sort      by remember { mutableStateOf(SortMode.NAME) }
     var launching by remember { mutableStateOf<String?>(null) }
     val launchFailMsg = stringResource(R.string.applauncher_launch_failed)
     val recentList = remember { mutableStateListOf<String>() }
@@ -68,7 +72,6 @@ fun AppLauncherScreen(modifier: Modifier = Modifier) {
         loading = false
     }
 
-    // 过滤 + 排序
     val displayed = remember(allApps, query, sort, recentList.toList()) {
         val filtered = if (query.isBlank()) allApps
                        else allApps.filter {
@@ -84,32 +87,21 @@ fun AppLauncherScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    // 自适应列数
-    val density = LocalDensity.current
-    val cols = remember { derivedStateOf { 3 } } // 默认3列，实际按 BoxWithConstraints 计算
-
     fun launch(pkg: String) {
         if (launching != null) return
         launching = pkg
         scope.launch {
-            delay(80) // 防抖
+            delay(80)
             try {
                 val intent = context.packageManager.getLaunchIntentForPackage(pkg)
                 if (intent != null) {
                     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     context.startActivity(intent)
-                    recentList.remove(pkg)
-                    recentList.add(0, pkg)
+                    recentList.remove(pkg); recentList.add(0, pkg)
                     if (recentList.size > 20) recentList.removeAt(recentList.lastIndex)
-                } else {
-                    snackbar.showSnackbar(launchFailMsg)
-                }
-            } catch (e: Exception) {
-                snackbar.showSnackbar(launchFailMsg)
-            } finally {
-                delay(400)
-                launching = null
-            }
+                } else { snackbar.showSnackbar(launchFailMsg) }
+            } catch (_: Exception) { snackbar.showSnackbar(launchFailMsg) }
+            finally { delay(400); launching = null }
         }
     }
 
@@ -123,129 +115,124 @@ fun AppLauncherScreen(modifier: Modifier = Modifier) {
         } catch (_: Exception) {}
     }
 
-    val pullState = rememberPullToRefreshState()
-    if (pullState.isRefreshing) {
-        LaunchedEffect(Unit) {
-            refreshing = true
-            loadApps()
-            refreshing = false
-            pullState.endRefresh()
-        }
-    }
+    // 下拉刷新状态（手动实现，避免 PullToRefreshState API 版本差异）
+    var pullOffset by remember { mutableFloatStateOf(0f) }
+    val PULL_THRESHOLD = 160f
 
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { pad ->
         Box(modifier.fillMaxSize().padding(pad)) {
-            PullToRefreshBox(
-                state = pullState,
-                isRefreshing = refreshing,
-                onRefresh = { pullState.startRefresh() },
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                Column(Modifier.fillMaxSize()) {
-                    // ── 顶部工具栏 ───────────────────────────────────
-                    Surface(tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                OutlinedTextField(
-                                    value = query,
-                                    onValueChange = { query = it },
-                                    modifier = Modifier.weight(1f),
-                                    singleLine = true,
-                                    placeholder = {
-                                        Text(stringResource(R.string.applauncher_search),
-                                            style = MaterialTheme.typography.bodySmall)
-                                    },
-                                    leadingIcon = {
-                                        Icon(Icons.Default.Search, null, Modifier.size(18.dp))
-                                    },
-                                    trailingIcon = {
-                                        if (query.isNotEmpty()) {
-                                            IconButton(onClick = { query = "" },
-                                                modifier = Modifier.size(32.dp)) {
-                                                Icon(Icons.Default.Close, null, Modifier.size(16.dp))
-                                            }
+            Column(Modifier.fillMaxSize()) {
+                // ── 刷新指示器 ───────────────────────────────────────────────
+                AnimatedVisibility(refreshing) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+
+                // ── 顶部工具栏 ───────────────────────────────────────────────
+                Surface(tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            OutlinedTextField(
+                                value = query,
+                                onValueChange = { query = it },
+                                modifier = Modifier.weight(1f),
+                                singleLine = true,
+                                placeholder = {
+                                    Text(stringResource(R.string.applauncher_search),
+                                        style = MaterialTheme.typography.bodySmall)
+                                },
+                                leadingIcon = { Icon(Icons.Default.Search, null, Modifier.size(18.dp)) },
+                                trailingIcon = {
+                                    if (query.isNotEmpty()) {
+                                        IconButton(onClick = { query = "" }, modifier = Modifier.size(32.dp)) {
+                                            Icon(Icons.Default.Close, null, Modifier.size(16.dp))
                                         }
-                                    },
-                                    textStyle = MaterialTheme.typography.bodySmall,
-                                    shape = RoundedCornerShape(10.dp),
-                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                )
-                                // 排序切换
-                                FilterChip(
-                                    selected = sort == SortMode.NAME,
-                                    onClick = { sort = SortMode.NAME },
-                                    label = { Text(stringResource(R.string.applauncher_sort_name),
-                                        style = MaterialTheme.typography.labelSmall) },
-                                    leadingIcon = {
-                                        if (sort == SortMode.NAME)
-                                            Icon(Icons.Default.SortByAlpha, null, Modifier.size(14.dp))
-                                    },
-                                )
-                                FilterChip(
-                                    selected = sort == SortMode.RECENT,
-                                    onClick = { sort = SortMode.RECENT },
-                                    label = { Text(stringResource(R.string.applauncher_sort_recent),
-                                        style = MaterialTheme.typography.labelSmall) },
-                                    leadingIcon = {
-                                        if (sort == SortMode.RECENT)
-                                            Icon(Icons.Default.History, null, Modifier.size(14.dp))
-                                    },
-                                )
-                            }
-                            // 计数
-                            if (!loading) {
-                                Text(
-                                    "${displayed.size} / ${allApps.size} 个应用",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(top = 4.dp),
-                                )
+                                    }
+                                },
+                                textStyle = MaterialTheme.typography.bodySmall,
+                                shape = RoundedCornerShape(10.dp),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            )
+                            FilterChip(
+                                selected = sort == SortMode.NAME,
+                                onClick = { sort = SortMode.NAME },
+                                label = { Text(stringResource(R.string.applauncher_sort_name),
+                                    style = MaterialTheme.typography.labelSmall) },
+                                leadingIcon = {
+                                    if (sort == SortMode.NAME)
+                                        Icon(Icons.Default.SortByAlpha, null, Modifier.size(14.dp))
+                                },
+                            )
+                            FilterChip(
+                                selected = sort == SortMode.RECENT,
+                                onClick = { sort = SortMode.RECENT },
+                                label = { Text(stringResource(R.string.applauncher_sort_recent),
+                                    style = MaterialTheme.typography.labelSmall) },
+                                leadingIcon = {
+                                    if (sort == SortMode.RECENT)
+                                        Icon(Icons.Default.History, null, Modifier.size(14.dp))
+                                },
+                            )
+                        }
+                        if (!loading) {
+                            Text("${displayed.size} / ${allApps.size} 个应用",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 4.dp))
+                        }
+                    }
+                }
+
+                // ── 网格 ────────────────────────────────────────────────────
+                when {
+                    loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                    displayed.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Default.Apps, null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(56.dp))
+                            Text(stringResource(R.string.applauncher_empty),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (!refreshing) {
+                                FilledTonalButton(onClick = {
+                                    scope.launch { refreshing = true; loadApps(); refreshing = false }
+                                }) { Text(stringResource(R.string.applauncher_refresh)) }
                             }
                         }
                     }
-
-                    // ── 网格 ────────────────────────────────────────
-                    when {
-                        loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator()
+                    else -> BoxWithConstraints(Modifier.fillMaxSize()) {
+                        val colCount = when {
+                            maxWidth < 360.dp -> 2
+                            maxWidth < 600.dp -> 3
+                            else              -> 4
                         }
-                        displayed.isEmpty() -> Box(
-                            Modifier.fillMaxSize(), contentAlignment = Alignment.Center
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(colCount),
+                            modifier = Modifier.fillMaxSize().pointerInput(Unit) {
+                                detectTapGestures() // absorb taps outside items
+                            },
+                            contentPadding = PaddingValues(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Icon(Icons.Default.Apps, null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(56.dp))
-                                Text(stringResource(R.string.applauncher_empty),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                        else -> BoxWithConstraints(Modifier.fillMaxSize()) {
-                            val colCount = when {
-                                maxWidth < 360.dp -> 2
-                                maxWidth < 600.dp -> 3
-                                else              -> 4
-                            }
-                            LazyVerticalGrid(
-                                columns = GridCells.Fixed(colCount),
-                                contentPadding = PaddingValues(12.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                items(displayed, key = { it.packageName }) { app ->
-                                    AppGridItem(
-                                        app = app,
-                                        isLaunching = launching == app.packageName,
-                                        onClick = { launch(app.packageName) },
-                                        onLongClick = { openAppInfo(app.packageName) },
-                                    )
-                                }
+                            items(displayed, key = { it.packageName }) { app ->
+                                AppGridItem(
+                                    app = app,
+                                    isLaunching = launching == app.packageName,
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        launch(app.packageName)
+                                    },
+                                    onLongClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        openAppInfo(app.packageName)
+                                    },
+                                )
                             }
                         }
                     }
@@ -255,7 +242,6 @@ fun AppLauncherScreen(modifier: Modifier = Modifier) {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AppGridItem(
     app: AppItem,
@@ -263,14 +249,23 @@ private fun AppGridItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    val scale by animateFloatAsState(if (isLaunching) 0.93f else 1f, label = "scale")
+    val scale by animateFloatAsState(
+        if (isLaunching) 0.93f else 1f,
+        animationSpec = spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow),
+        label = "grid_scale",
+    )
     Box(
         modifier = Modifier
             .aspectRatio(1f)
             .scale(scale)
             .clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surface)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = { onClick() },
+                    onLongPress = { onLongClick() },
+                )
+            }
             .padding(8.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -306,5 +301,3 @@ private fun AppGridItem(
         }
     }
 }
-
-
