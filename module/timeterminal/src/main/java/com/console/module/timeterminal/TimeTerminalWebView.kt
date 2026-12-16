@@ -37,8 +37,13 @@ object TimeTerminalWeb {
     const val ASSET_PREFIX = "/assets/timeterminal/"
     const val JS_BRIDGE = "AndroidTimeTerminal"
 
-    fun startUrl(embed: Boolean, lang: String): String =
-        "https://$HOST/assets/timeterminal/index.html?embed=${if (embed) 1 else 0}&lang=$lang"
+    fun startUrl(
+        embed: Boolean,
+        lang: String,
+        theme: String = "light",
+        env: String = "standalone",
+    ): String =
+        "https://$HOST/assets/timeterminal/index.html?embed=${if (embed) 1 else 0}&lang=$lang&env=$env&theme=$theme"
 }
 
 class TimeTerminalBridge(private val context: Context) {
@@ -155,6 +160,8 @@ fun createTimeTerminalWebView(
     lang: String,
     holder: FileChooserHolder,
     onFileChooser: ((WebChromeClient.FileChooserParams) -> Unit)? = null,
+    theme: String = "light",
+    env: String = "standalone",
 ): WebView {
     val webView = WebView(context)
     val settings: WebSettings = webView.settings
@@ -220,7 +227,7 @@ fun createTimeTerminalWebView(
     }
 
     webView.addJavascriptInterface(TimeTerminalBridge(context), TimeTerminalWeb.JS_BRIDGE)
-    webView.loadUrl(TimeTerminalWeb.startUrl(embed, lang))
+    webView.loadUrl(TimeTerminalWeb.startUrl(embed, lang, theme, env))
     return webView
 }
 
@@ -231,5 +238,21 @@ private fun injectI18n(webView: WebView, context: Context, lang: String) {
         val js = "window.__ttI18n && window.__ttI18n('$lang', $json)"
         webView.evaluateJavascript(js, null)
     } catch (_: Throwable) {
+    }
+}
+
+
+/** 控制台主题设置（console_prefs.theme: light/dark/system）→ 实际亮暗。 */
+fun resolveConsoleTheme(context: Context): String {
+    val prefs = context.getSharedPreferences("console_prefs", Context.MODE_PRIVATE)
+    val t = prefs.getString("theme", "system") ?: "system"
+    return when (t) {
+        "dark" -> "dark"
+        "light" -> "light"
+        else -> {
+            val mode = context.resources.configuration.uiMode and
+                android.content.res.Configuration.UI_MODE_NIGHT_MASK
+            if (mode == android.content.res.Configuration.UI_MODE_NIGHT_YES) "dark" else "light"
+        }
     }
 }

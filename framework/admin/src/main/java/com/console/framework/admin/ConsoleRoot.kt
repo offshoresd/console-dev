@@ -76,6 +76,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+/** 模块页在控制台顶栏上的操作槽（如时间终端的复制全部 / 页面设置）。 */
+class ModuleScreenSlot(
+    val content: @Composable (onExit: () -> Unit) -> Unit,
+    val actions: @Composable () -> Unit = {},
+)
+
 sealed interface ConsoleRoute {
     data object Home : ConsoleRoute
     data object Settings : ConsoleRoute
@@ -131,7 +137,7 @@ fun stateLabel(state: ModuleState): String = stringResource(
 @Composable
 fun ConsoleRoot(
     core: ConsoleCore,
-    moduleScreens: Map<String, @Composable (onExit: () -> Unit) -> Unit> = emptyMap(),
+    moduleScreens: Map<String, ModuleScreenSlot> = emptyMap(),
 ) {
     val context = LocalContext.current
     var route by remember { mutableStateOf<ConsoleRoute>(ConsoleRoute.Home) }
@@ -194,7 +200,10 @@ fun ConsoleRoot(
                             }
                         },
                         actions = {
-                            if (route !is ConsoleRoute.Settings) {
+                            val slot = (route as? ConsoleRoute.Module)?.let { moduleScreens[it.moduleId] }
+                            if (slot != null) {
+                                slot.actions()
+                            } else if (route !is ConsoleRoute.Settings) {
                                 IconButton(onClick = { route = ConsoleRoute.Settings }) {
                                     Icon(
                                         Icons.Default.Settings,
@@ -243,9 +252,9 @@ fun ConsoleRoot(
                             showMessage = showMessage,
                         )
                         is ConsoleRoute.Module -> {
-                            val content = moduleScreens[r.moduleId]
-                            if (content != null) {
-                                content { route = ConsoleRoute.Home }
+                            val slot = moduleScreens[r.moduleId]
+                            if (slot != null) {
+                                slot.content { route = ConsoleRoute.Home }
                             } else {
                                 Text(stringResource(R.string.console_home_empty))
                             }

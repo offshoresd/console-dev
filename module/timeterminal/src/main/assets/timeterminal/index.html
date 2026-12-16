@@ -1073,9 +1073,17 @@ applyTheme();buildSettingsUI();buildCards();cdPresetBuild();tick();schedule();
 
 <script>
 (function(){
-  var emb = /[?&]embed=1/.test(location.search);
-  var langMatch = /[?&]lang=(zh|en)/.exec(location.search);
+  var q = location.search || '';
+  var emb = /[?&]embed=1/.test(q);
+  var envMatch = /[?&]env=([a-z]+)/.exec(q);
+  var env = envMatch ? envMatch[1] : 'standalone';
+  var themeMatch = /[?&]theme=(light|dark)/.exec(q);
+  var theme = themeMatch ? themeMatch[1] : '';
+  var langMatch = /[?&]lang=(zh|en)/.exec(q);
   var lang = langMatch ? langMatch[1] : 'zh';
+
+  document.documentElement.setAttribute('data-env', env);
+
   if (emb) {
     document.documentElement.setAttribute('data-cols','1');
     document.documentElement.setAttribute('data-embed','1');
@@ -1083,27 +1091,61 @@ applyTheme();buildSettingsUI();buildCards();cdPresetBuild();tick();schedule();
     st.textContent = 'html[data-embed="1"] .cards{grid-template-columns:1fr!important}html[data-embed="1"] .card{border-radius:0!important}html[data-embed="1"] #fabFs{display:none!important}html[data-embed="1"] .hero{display:none!important}';
     document.head.appendChild(st);
   }
+
+  if (env === 'console') {
+    var css = ''
+      + 'html[data-env="console"] .appbar{display:none!important}'
+      + 'html[data-env="console"]{--shape-xs:4px!important;--shape-sm:8px!important;--shape-md:8px!important;--shape-lg:8px!important;--shape-xl:8px!important;--mono:ui-monospace,"Roboto Mono",monospace!important}'
+      + 'html[data-env="console"] body{--radius-card:8px!important;--card-pad:12px!important;--gap:8px!important}'
+      + 'html[data-env="console"][data-mode="light"]{--bg:#F8F9FA!important;--on-bg:#202124!important;--surface:#FFFFFF!important;--on-surface:#202124!important;--surface-variant:#F1F3F4!important;--on-surface-variant:#5F6368!important;--surface-container-lowest:#FFFFFF!important;--surface-container-low:#FAFBFC!important;--surface-container:#F1F3F4!important;--surface-container-high:#E8EAED!important;--surface-container-highest:#DADCE0!important;--outline:#DADCE0!important;--outline-variant:#E8EAED!important;--primary:#1A73E8!important;--on-primary:#FFFFFF!important;--primary-container:#D2E3FC!important;--on-primary-container:#174EA6!important;--secondary:#5F6368!important;--on-secondary:#FFFFFF!important;--secondary-container:#E8EAED!important;--on-secondary-container:#202124!important;--tertiary:#188038!important;--error:#D93025!important;--on-error:#FFFFFF!important;--error-container:#FCE8E6!important;--on-error-container:#410E0B!important;--inverse-surface:#202124!important;--inverse-on-surface:#E8EAED!important;--glow:rgba(26,115,232,.10)!important}'
+      + 'html[data-env="console"][data-mode="dark"]{--bg:#202124!important;--on-bg:#E8EAED!important;--surface:#292A2D!important;--on-surface:#E8EAED!important;--surface-variant:#3C4043!important;--on-surface-variant:#9AA0A6!important;--surface-container-lowest:#1E1F21!important;--surface-container-low:#242528!important;--surface-container:#292A2D!important;--surface-container-high:#303134!important;--surface-container-highest:#3C4043!important;--outline:#3C4043!important;--outline-variant:#5F6368!important;--primary:#8AB4F8!important;--on-primary:#202124!important;--primary-container:#1F3A5F!important;--on-primary-container:#D2E3FC!important;--secondary:#9AA0A6!important;--on-secondary:#202124!important;--secondary-container:#3C4043!important;--on-secondary-container:#E8EAED!important;--tertiary:#81C995!important;--error:#F28B82!important;--on-error:#202124!important;--error-container:#5C1713!important;--on-error-container:#FAD2CF!important;--inverse-surface:#E8EAED!important;--inverse-on-surface:#202124!important;--glow:rgba(138,180,248,.10)!important}';
+    var styleEl = document.createElement('style');
+    styleEl.id = 'tt-console-env';
+    styleEl.textContent = css;
+    document.head.appendChild(styleEl);
+    if (theme) {
+      try {
+        if (typeof S !== 'undefined' && S) { S.mode = theme; if (typeof applyTheme === 'function') applyTheme(); }
+      } catch(e){}
+    }
+  }
+
   var bridge = window.AndroidTimeTerminal;
   if (bridge) {
     window.vibrate = function(p){ try { bridge.haptic(p||12); } catch(e){} };
     var origCopy = window.copyText;
     window.copyText = function(text){
-      try { bridge.copyText(String(text)); } catch(e) { try { origCopy && origCopy(text); } catch(_){} }
+      var s2 = String(text == null ? '' : text);
+      var ok = false;
+      try { bridge.copyText(s2); ok = true; } catch(e) { ok = false; }
+      if (!ok) { try { if (origCopy) origCopy(s2); } catch(_){} return; }
+      try { if (typeof window.vibrate === 'function') window.vibrate(); } catch(e){}
+      try {
+        if (typeof window.snack === 'function' && typeof S !== 'undefined' && S && S.snack) {
+          window.snack((lang === 'en' ? 'Copied · ' : '已复制 · ') + s2.replace(/\n/g, ' ').slice(0, 60));
+        }
+      } catch(e){}
     };
     var origDownload = window.download;
     window.download = function(name, text){
-      try { bridge.saveText(String(name||'export.txt'), String(text||'')); } catch(e) { try { origDownload && origDownload(name, text); } catch(_){} }
+      try { bridge.saveText(String(name || 'export.txt'), String(text || '')); }
+      catch(e) { try { if (origDownload) origDownload(name, text); } catch(_){} }
     };
   }
+
+  window.__ttCopyAll = function(){ try { var b = document.getElementById('btnCopyAll'); if (b) b.click(); } catch(e){} };
+  window.__ttOpenSettings = function(){ try { var b = document.getElementById('btnSettings'); if (b) b.click(); } catch(e){} };
+
   window.__ttHandleBack = function(){
     try {
       var fs = document.getElementById('fs');
       if (fs && fs.classList.contains('open')) { if (typeof closeFs === 'function') closeFs(); else fs.classList.remove('open'); return true; }
       var sheetEl = document.getElementById('sheet');
-      if (sheetEl && sheetEl.classList.contains('open')) { sheetEl.classList.remove('open'); var bd=document.getElementById('backdrop'); if(bd) bd.classList.remove('show'); return true; }
+      if (sheetEl && sheetEl.classList.contains('open')) { sheetEl.classList.remove('open'); var bd = document.getElementById('backdrop'); if (bd) bd.classList.remove('show'); return true; }
     } catch(e){}
     return false;
   };
+
   window.__ttI18n = function(langCode, dict){
     if (!dict || langCode === 'zh') return;
     try {

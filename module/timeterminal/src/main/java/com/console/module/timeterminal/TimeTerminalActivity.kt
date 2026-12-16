@@ -20,6 +20,7 @@ class TimeTerminalActivity : ComponentActivity() {
                     TimeTerminalScreen(
                         embed = embed,
                         onExit = { finish() },
+                        env = "standalone",
                     )
                 }
             }
@@ -64,6 +65,8 @@ object TimeTerminalEmbed {
             lang = lang ?: if (context.resources.configuration.locales[0].language == "zh") "zh" else "en",
             holder = holder,
             onFileChooser = null,
+            theme = resolveConsoleTheme(context),
+            env = "standalone",
         )
         return object : TimeTerminalSurface {
             override val view: android.view.View = wv
