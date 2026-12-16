@@ -7,6 +7,10 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material3.CardDefaults
@@ -577,23 +581,25 @@ private fun ModuleRingChart(rows: List<ModuleRow>, modifier: Modifier = Modifier
     val c3 = warnColor();    val bg = MaterialTheme.colorScheme.surfaceVariant
     val c1Argb = c1.toArgb()
     androidx.compose.foundation.Canvas(modifier) {
-        val w = this.size.width; val h = this.size.height
-        val stroke = this.size.minDimension * 0.14f
-        val inset  = stroke / 2f
-        val oval   = androidx.compose.ui.geometry.Rect(inset, inset, w - inset, h - inset)
-        drawArc(bg, 0f, 360f, false, oval, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+        val w = size.width; val h = size.height
+        val stroke = size.minDimension * 0.14f
+        val inset = stroke / 2f
+        val topLeft = Offset(inset, inset)
+        val arcSize = Size(w - inset * 2f, h - inset * 2f)
+        drawArc(bg, 0f, 360f, false, topLeft, arcSize,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
         var angle = -90f
         fun arc(count: Int, arcColor: Color) {
             if (count <= 0) return
             val sweep = 360f * count / total
-            drawArc(arcColor, angle, sweep, false, oval,
+            drawArc(arcColor, angle, sweep, false, topLeft, arcSize,
                 style = androidx.compose.ui.graphics.drawscope.Stroke(stroke,
                     cap = androidx.compose.ui.graphics.StrokeCap.Round))
             angle += sweep
         }
         arc(running, c1); arc(stopped, c2); arc(disabled, c3)
         val textPaint = android.graphics.Paint().apply {
-            textSize = this@Canvas.size.minDimension * 0.26f
+            textSize = size.minDimension * 0.26f
             textAlign = android.graphics.Paint.Align.CENTER
             isFakeBoldText = true
             color = c1Argb
@@ -611,13 +617,14 @@ private fun ArcGauge(value: Float, color: Color, label: String, sublabel: String
     val bg = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
     Box(modifier, contentAlignment = Alignment.Center) {
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-            val w = this.size.width; val h = this.size.height
-            val stroke = this.size.minDimension * 0.13f
-            val inset  = stroke / 2f
-            val oval   = androidx.compose.ui.geometry.Rect(inset, inset, w - inset, h - inset)
-            drawArc(bg,    -210f, 240f,                false, oval,
+            val w = size.width; val h = size.height
+            val stroke = size.minDimension * 0.13f
+            val inset = stroke / 2f
+            val topLeft = Offset(inset, inset)
+            val arcSize = Size(w - inset * 2f, h - inset * 2f)
+            drawArc(bg, -210f, 240f, false, topLeft, arcSize,
                 style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
-            drawArc(color, -210f, 240f * animValue, false, oval,
+            drawArc(color, -210f, 240f * animValue, false, topLeft, arcSize,
                 style = androidx.compose.ui.graphics.drawscope.Stroke(stroke,
                     cap = androidx.compose.ui.graphics.StrokeCap.Round))
         }

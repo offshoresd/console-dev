@@ -16,7 +16,7 @@ android {
     }
     signingConfigs {
         create("release") {
-            storeFile = file(System.getenv("KEYSTORE_PATH") ?: "signing/console-release.jks")
+            storeFile = rootProject.file(System.getenv("KEYSTORE_PATH") ?: "signing/console-release.jks")
             storePassword = System.getenv("KEYSTORE_PASS") ?: "consolepwd123"
             keyAlias = System.getenv("KEYSTORE_ALIAS") ?: "console"
             keyPassword = System.getenv("KEY_PASS") ?: "consolepwd123"
