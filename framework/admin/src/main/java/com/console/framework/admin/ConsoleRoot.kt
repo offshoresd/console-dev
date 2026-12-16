@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -281,6 +283,7 @@ private fun HomeScreen(
     showMessage: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val failedMsg = stringResource(R.string.console_failed_generic)
     var rows by remember { mutableStateOf<List<ModuleRow>>(emptyList()) }
     var snap by remember { mutableStateOf<DeviceInfoSnapshot?>(null) }
 
@@ -389,14 +392,14 @@ private fun HomeScreen(
                     val action: Pair<String, suspend () -> String?>? = when (row.state) {
                         ModuleState.RUNNING -> stringResource(R.string.console_btn_stop) to {
                             val r = core.stop(m.id)
-                            if (r is StopResult.Stopped) null else "failed"
+                            if (r is StopResult.Stopped) null else failedMsg
                         }
                         ModuleState.ENABLED, ModuleState.STOPPED -> stringResource(R.string.console_btn_start) to {
                             val r = core.start(m.id)
-                            if (r is StartResult.Started) null else "failed"
+                            if (r is StartResult.Started) null else failedMsg
                         }
                         ModuleState.DISABLED -> stringResource(R.string.console_btn_enable) to {
-                            if (core.enable(m.id)) null else "failed"
+                            if (core.enable(m.id)) null else failedMsg
                         }
                         else -> null
                     }
@@ -463,7 +466,7 @@ private fun ModuleDetailScreen(
                 val err = block()
                 if (err != null) showMessage(err)
             } catch (t: Throwable) {
-                showMessage(t.message ?: "failed")
+                showMessage(t.message ?: failedMsg)
             } finally {
                 busy = false
                 reload()
@@ -486,7 +489,7 @@ private fun ModuleDetailScreen(
 
     val m = manifest
     Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (m == null) {
