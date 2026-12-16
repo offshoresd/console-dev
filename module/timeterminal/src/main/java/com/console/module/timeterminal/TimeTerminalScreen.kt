@@ -25,6 +25,7 @@ fun TimeTerminalScreen(
     val context = LocalContext.current
     val lang = if (context.resources.configuration.locales[0].language == "zh") "zh" else "en"
     val holder = remember { FileChooserHolder() }
+    val webViewRef = remember { androidx.compose.runtime.mutableStateOf<WebView?>(null) }
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -33,7 +34,7 @@ fun TimeTerminalScreen(
     }
 
     BackHandler {
-        currentWebView?.evaluateJavascript(
+        webViewRef.value?.evaluateJavascript(
             "(function(){ return window.__ttHandleBack ? window.__ttHandleBack() : false; })()"
         ) { result ->
             if (result != "true") {
@@ -58,11 +59,11 @@ fun TimeTerminalScreen(
                     }
                 },
             )
-            currentWebView = wv
+            webViewRef.value = wv
             wv
         },
         onRelease = { wv ->
-            if (currentWebView === wv) currentWebView = null
+            if (webViewRef.value === wv) webViewRef.value = null
             try {
                 wv.stopLoading()
                 wv.removeJavascriptInterface(TimeTerminalWeb.JS_BRIDGE)
@@ -72,6 +73,3 @@ fun TimeTerminalScreen(
         },
     )
 }
-
-@Volatile
-private var currentWebView: WebView? = null

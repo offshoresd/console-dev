@@ -252,7 +252,8 @@ class FloatingWindowService : Service() {
         lp.x = lp.x.coerceIn(0, (sw - size).coerceAtLeast(0))
         lp.y = lp.y.coerceIn(0, (sh - size).coerceAtLeast(0))
         attach(buildBallView(), lp)
-        attachBallTouch(root!!)
+        val r = root
+        if (r != null) attachBallTouch(r)
     }
 
     private fun leaveMinimized() {

@@ -47,13 +47,15 @@ class DhizukuBackend(private val context: Context) : PrivilegedBackend {
         false
     }
 
-    private fun wrap(block: () -> Any?): OpResult = try {
-        val d = dpm ?: return OpResult.NotAvailable
-        if (!d.isDeviceOwnerApp(context.packageName)) return OpResult.NotAvailable
-        block()
-        OpResult.Ok
-    } catch (t: Throwable) {
-        OpResult.Failed(t.javaClass.simpleName, t.message ?: "")
+    private fun wrap(block: () -> Any?): OpResult {
+        return try {
+            val d = dpm ?: return OpResult.NotAvailable
+            if (!d.isDeviceOwnerApp(context.packageName)) return OpResult.NotAvailable
+            block()
+            OpResult.Ok
+        } catch (t: Throwable) {
+            OpResult.Failed(t.javaClass.simpleName, t.message ?: "")
+        }
     }
 
     override suspend fun listPackages(filter: PackageFilter): List<PackageBrief> =

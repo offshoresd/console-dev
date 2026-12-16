@@ -26,11 +26,12 @@ class NormalBackend(private val context: Context) : PrivilegedBackend {
         withContext(Dispatchers.IO) {
             val pm = context.packageManager
             val limit = filter.limit.coerceIn(1, 500)
+            val q = filter.query
             pm.getInstalledPackages(0).asSequence()
                 .filter { pkg ->
                     val sys = ((pkg.applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_SYSTEM) != 0
                     (filter.includeSystem || !sys) &&
-                        (filter.query.isNullOrBlank() || pkg.packageName.contains(filter.query!!, true))
+                        (q.isNullOrBlank() || pkg.packageName.contains(q, true))
                 }
                 .take(limit)
                 .map { pkg ->

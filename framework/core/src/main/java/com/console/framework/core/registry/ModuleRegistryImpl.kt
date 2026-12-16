@@ -42,11 +42,12 @@ class ModuleRegistryImpl(private val storeFile: File? = null) : ModuleRegistry {
     override suspend fun get(moduleId: String): ModuleManifest? = mutex.withLock { manifests[moduleId] }
 
     override suspend fun list(filter: ModuleFilter): List<ModuleManifest> = mutex.withLock {
+        val q = filter.query
         manifests.values.filter { m ->
             (filter.includeHidden || !m.hidden) &&
                 (filter.state == null || states[m.id] == filter.state) &&
                 (filter.runtime == null || m.runtime == filter.runtime) &&
-                (filter.query.isNullOrBlank() || m.id.contains(filter.query!!, true) || m.name.contains(filter.query!!, true))
+                (q.isNullOrBlank() || m.id.contains(q, true) || m.name.contains(q, true))
         }
     }
 

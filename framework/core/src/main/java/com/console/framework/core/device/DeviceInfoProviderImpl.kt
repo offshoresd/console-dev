@@ -269,12 +269,11 @@ class DeviceInfoProviderImpl(
         val appOps = LinkedHashMap<String, Int>()
         try {
             val aom = context.getSystemService(AppOpsManager::class.java)
-            val mode = aom?.unsafeCheckOpNoThrow(
-                AppOpsManager.OPSTR_RUN_IN_BACKGROUND,
-                context.applicationInfo.uid,
-                context.packageName,
-            )
-            if (mode != null) appOps["RUN_IN_BACKGROUND"] = mode
+            if (aom != null) {
+                appOps["RUN_ANY_IN_BACKGROUND"] = checkOpNoThrowCompat(
+                    aom, AppOpsManager.OPSTR_RUN_ANY_IN_BACKGROUND
+                )
+            }
         } catch (_: Throwable) {
         }
         return PermissionMatrix(runtime, special, appOps)
@@ -283,14 +282,19 @@ class DeviceInfoProviderImpl(
     private fun grant(ok: Boolean): PermissionGrant =
         if (ok) PermissionGrant.GRANTED else PermissionGrant.DENIED
 
+    private fun checkOpNoThrowCompat(aom: AppOpsManager, op: String): Int {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            aom.unsafeCheckOpNoThrow(op, context.applicationInfo.uid, context.packageName)
+        } else {
+            @Suppress("DEPRECATION")
+            aom.checkOpNoThrow(op, context.applicationInfo.uid, context.packageName)
+        }
+    }
+
     private fun checkUsageStats(): Boolean = try {
         val aom = context.getSystemService(AppOpsManager::class.java)
-        val mode = aom?.unsafeCheckOpNoThrow(
-            AppOpsManager.OPSTR_GET_USAGE_STATS,
-            context.applicationInfo.uid,
-            context.packageName,
-        )
-        mode == AppOpsManager.MODE_ALLOWED
+        if (aom == null) false else
+            checkOpNoThrowCompat(aom, AppOpsManager.OPSTR_GET_USAGE_STATS) == AppOpsManager.MODE_ALLOWED
     } catch (_: Throwable) {
         false
     }
