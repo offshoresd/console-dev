@@ -1,6 +1,7 @@
 package com.console.module.floatingwindow
 
 import android.provider.Settings
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*

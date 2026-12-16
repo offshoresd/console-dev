@@ -307,15 +307,4 @@ private fun AppGridItem(
     }
 }
 
-@Composable
-private fun animateFloatAsState(
-    targetValue: Float,
-    label: String,
-): State<Float> = androidx.compose.animation.core.animateFloatAsState(
-    targetValue = targetValue,
-    animationSpec = androidx.compose.animation.core.spring(
-        dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
-        stiffness = androidx.compose.animation.core.Spring.StiffnessLow,
-    ),
-    label = label,
-)
+
