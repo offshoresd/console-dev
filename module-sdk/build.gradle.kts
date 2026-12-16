@@ -19,6 +19,6 @@ android {
 dependencies {
     api(project(":framework:api"))
     api(libs.androidx.activity.compose)
-    implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.androidx.compose.material3)
+    api(platform(libs.androidx.compose.bom))
+    api(libs.androidx.compose.material3)
 }
