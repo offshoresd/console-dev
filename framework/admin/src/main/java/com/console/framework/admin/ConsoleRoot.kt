@@ -1,6 +1,20 @@
 package com.console.framework.admin
 
 import android.widget.Toast
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -293,6 +307,7 @@ private fun HomeScreen(
     showMessage: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val failedMsg = stringResource(R.string.console_failed_generic)
     var rows by remember { mutableStateOf<List<ModuleRow>>(emptyList()) }
     var snap by remember { mutableStateOf<DeviceInfoSnapshot?>(null) }
@@ -303,131 +318,339 @@ private fun HomeScreen(
                 rows = core.registry.list(ModuleFilter(includeHidden = false)).map {
                     ModuleRow(it, core.registry.getState(it.id))
                 }
-                snap = try {
-                    core.deviceInfo.snapshot()
-                } catch (_: Throwable) {
-                    null
-                }
-            } catch (_: Throwable) {
-            }
+                snap = try { core.deviceInfo.snapshot() } catch (_: Throwable) { null }
+            } catch (_: Throwable) {}
             delay(1000L)
         }
     }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(bottom = 100.dp),
+        verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
+        // ── 渐变 Header 卡片 ───────────────────────────────────────────────
         item {
-            Card {
-                Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                    Text(
-                        stringResource(R.string.console_home_backends),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+            val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+            Box(
+                modifier = Modifier.fillMaxWidth()
+                    .background(
+                        if (dark) ConsoleTokens.headerGradientDark()
+                        else ConsoleTokens.headerGradientLight()
                     )
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    // 后端状态行
                     val shi = snap?.shizuku
-                    val dh = snap?.dhizuku
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        StatusLabel(
+                    val dh  = snap?.dhizuku
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        StatusChip(
                             color = if (shi?.binderAlive == true) successColor() else MaterialTheme.colorScheme.outline,
-                            text = "Shizuku " + if (shi?.binderAlive == true) {
+                            label = "Shizuku · " + if (shi?.binderAlive == true)
                                 stringResource(R.string.console_home_connected)
-                            } else {
-                                stringResource(R.string.console_home_not_activated)
-                            },
+                            else stringResource(R.string.console_home_not_activated),
                         )
-                        StatusLabel(
+                        StatusChip(
                             color = if (dh?.deviceOwnerActive == true) successColor() else MaterialTheme.colorScheme.outline,
-                            text = "Dhizuku " + if (dh?.deviceOwnerActive == true) {
+                            label = "Dhizuku · " + if (dh?.deviceOwnerActive == true)
                                 stringResource(R.string.console_home_connected)
-                            } else {
-                                stringResource(R.string.console_home_not_activated)
-                            },
+                            else stringResource(R.string.console_home_not_activated),
                         )
                     }
+                    // 模块环形统计 + 电池/内存指标
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ModuleRingChart(rows = rows, modifier = Modifier.size(88.dp))
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            val total   = rows.size
+                            val running = rows.count { it.state == ModuleState.RUNNING }
+                            val stopped = rows.count { it.state == ModuleState.STOPPED || it.state == ModuleState.ENABLED }
+                            val disabled= rows.count { it.state == ModuleState.DISABLED }
+                            MiniStat("运行中", running.toString(), successColor())
+                            MiniStat("已停止", stopped.toString(), MaterialTheme.colorScheme.onSurfaceVariant)
+                            MiniStat("已禁用", disabled.toString(), warnColor())
+                            MiniStat("合计",   total.toString(),   MaterialTheme.colorScheme.primary)
+                        }
+                        // 电池 + 内存竖排
+                        snap?.let { s ->
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                ArcGauge(
+                                    value = s.battery.level / 100f,
+                                    color = when {
+                                        s.battery.level > 60 -> successColor()
+                                        s.battery.level > 20 -> warnColor()
+                                        else -> errorColor()
+                                    },
+                                    label = "${s.battery.level}%",
+                                    sublabel = "电",
+                                    modifier = Modifier.size(52.dp),
+                                )
+                                val memUsed = if (s.hardware.memTotal > 0)
+                                    1f - s.hardware.memAvailable.toFloat() / s.hardware.memTotal else 0f
+                                ArcGauge(
+                                    value = memUsed,
+                                    color = accentColor(),
+                                    label = "${(memUsed * 100).toInt()}%",
+                                    sublabel = "RAM",
+                                    modifier = Modifier.size(52.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            HorizontalDivider(thickness = 0.5.dp)
+        }
+
+        // ── 设备面板入口 ───────────────────────────────────────────────────
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)),
+                elevation = CardDefaults.cardElevation(0.dp),
+                onClick = { onOpenModule("deviceinfo") },
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(Icons.Default.Dashboard, null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp))
+                    Text(stringResource(R.string.console_home_device_panel),
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.weight(1f))
+                    Icon(Icons.Default.ChevronRight, null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp))
                 }
             }
         }
 
+        // ── 模块列表区标题 ─────────────────────────────────────────────────
         item {
-            Card(modifier = Modifier.fillMaxWidth().clickable { onOpenModule("deviceinfo") }) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Default.Extension, contentDescription = null)
-                    Spacer(Modifier.width(12.dp))
-                    Text(
-                        stringResource(R.string.console_home_device_panel),
-                        modifier = Modifier.weight(1f),
-                        fontWeight = FontWeight.Medium,
-                    )
-                }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(3.dp, 14.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(MaterialTheme.colorScheme.primary))
+                Spacer(Modifier.width(7.dp))
+                Text(
+                    stringResource(R.string.console_home_modules_section),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    "${rows.size}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
 
         if (rows.isEmpty()) {
             item {
-                Text(
-                    stringResource(R.string.console_home_no_modules),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(8.dp),
-                )
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(Icons.Default.Extension, null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(48.dp))
+                        Text(stringResource(R.string.console_home_no_modules),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
         }
 
         items(rows, key = { it.manifest.id }) { row ->
             val m = row.manifest
-            Card(modifier = Modifier.fillMaxWidth().clickable { onOpenDetail(m.id) }) {
+            var pressed by remember { mutableStateOf(false) }
+            val scale by animateFloatAsState(if (pressed) 0.97f else 1f,
+                spring(Spring.DampingRatioMediumBouncy), label = "card_scale")
+            Card(
+                modifier = Modifier.fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .graphicsLayer { scaleX = scale; scaleY = scale },
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(1.dp),
+                onClick = {
+                    pressed = true
+                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                    onOpenDetail(m.id)
+                },
+            ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(m.name, fontWeight = FontWeight.Medium)
+                    // 左侧状态色条
+                    Box(
+                        Modifier.width(4.dp).height(64.dp)
+                            .background(stateColor(row.state))
+                    )
+                    // 模块图标
+                    Box(
+                        modifier = Modifier.padding(start = 12.dp)
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            m.name.take(1).uppercase(),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(m.name, fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.bodyMedium)
+                            StatusChip(stateColor(row.state), stateLabel(row.state))
+                        }
                         Text(
                             "${m.id} · v${m.version}",
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 12.sp,
+                            fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Spacer(Modifier.height(4.dp))
-                        StatusLabel(stateColor(row.state), stateLabel(row.state))
                     }
+                    // 快捷操作按钮
                     val action: Pair<String, suspend () -> String?>? = when (row.state) {
-                        ModuleState.RUNNING -> stringResource(R.string.console_btn_stop) to {
-                            val r = core.stop(m.id)
-                            if (r is StopResult.Stopped) null else failedMsg
-                        }
-                        ModuleState.ENABLED, ModuleState.STOPPED -> stringResource(R.string.console_btn_start) to {
-                            val r = core.start(m.id)
-                            if (r is StartResult.Started) null else failedMsg
-                        }
-                        ModuleState.DISABLED -> stringResource(R.string.console_btn_enable) to {
-                            if (core.enable(m.id)) null else failedMsg
-                        }
+                        ModuleState.RUNNING ->
+                            stringResource(R.string.console_btn_stop) to {
+                                val r = core.stop(m.id); if (r is StopResult.Stopped) null else failedMsg
+                            }
+                        ModuleState.ENABLED, ModuleState.STOPPED ->
+                            stringResource(R.string.console_btn_start) to {
+                                val r = core.start(m.id); if (r is StartResult.Started) null else failedMsg
+                            }
+                        ModuleState.DISABLED ->
+                            stringResource(R.string.console_btn_enable) to {
+                                if (core.enable(m.id)) null else failedMsg
+                            }
                         else -> null
                     }
                     if (action != null) {
-                        ConsoleButton(
-                            text = action.first,
-                            filled = false,
+                        FilledTonalButton(
                             onClick = {
+                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                                 scope.launch {
                                     val err = action.second()
                                     if (err != null) showMessage(err)
                                 }
                             },
-                        )
+                            modifier = Modifier.padding(end = 12.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            shape = RoundedCornerShape(8.dp),
+                        ) {
+                            Text(action.first, style = MaterialTheme.typography.labelSmall)
+                        }
                     }
                 }
+                LaunchedEffect(pressed) { if (pressed) { delay(150); pressed = false } }
             }
         }
+    }
+}
+
+// ── 模块状态环形图（Canvas 自绘）────────────────────────────────────────────
+@Composable
+private fun ModuleRingChart(rows: List<ModuleRow>, modifier: Modifier = Modifier) {
+    val running  = rows.count { it.state == ModuleState.RUNNING }
+    val stopped  = rows.count { it.state == ModuleState.STOPPED || it.state == ModuleState.ENABLED }
+    val disabled = rows.count { it.state == ModuleState.DISABLED }
+    val total    = rows.size.coerceAtLeast(1)
+    val c1 = successColor(); val c2 = MaterialTheme.colorScheme.outlineVariant
+    val c3 = warnColor();    val bg = MaterialTheme.colorScheme.surfaceVariant
+    androidx.compose.foundation.Canvas(modifier) {
+        val stroke = size.minDimension * 0.14f
+        val inset  = stroke / 2f
+        val oval   = androidx.compose.ui.geometry.Rect(inset, inset, size.width - inset, size.height - inset)
+        // 背景圆
+        drawArc(bg, 0f, 360f, false, oval.toRect(), style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+        var angle = -90f
+        fun arc(count: Int, color: Color) {
+            if (count <= 0) return
+            val sweep = 360f * count / total
+            drawArc(color, angle, sweep, false, oval.toRect(), style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            angle += sweep
+        }
+        arc(running, c1); arc(stopped, c2); arc(disabled, c3)
+        // 中心文字
+        val paint = android.graphics.Paint().apply {
+            textSize = size.minDimension * 0.26f; textAlign = android.graphics.Paint.Align.CENTER
+            isFakeBoldText = true
+        }
+        drawContext.canvas.nativeCanvas.drawText(
+            "$running", size.width / 2, size.height / 2 + paint.textSize * 0.35f, paint.apply { color = c1.toArgb() }
+        )
+    }
+}
+
+@Composable
+private fun androidx.compose.ui.geometry.Rect.toRect() = androidx.compose.ui.geometry.Rect(left, top, right, bottom)
+
+// ── 半圆仪表盘 ──────────────────────────────────────────────────────────────
+@Composable
+private fun ArcGauge(value: Float, color: Color, label: String, sublabel: String, modifier: Modifier = Modifier) {
+    val animValue by animateFloatAsState(value.coerceIn(0f, 1f), tween(600), label = "gauge")
+    val bg = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+    Box(modifier, contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val stroke = size.minDimension * 0.13f
+            val inset  = stroke / 2f
+            val oval   = androidx.compose.ui.geometry.Rect(inset, inset, size.width - inset, size.height - inset)
+            drawArc(bg,    -210f, 240f,                false, oval.toRect(), style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+            drawArc(color, -210f, 240f * animValue, false, oval.toRect(), style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = color, fontSize = 11.sp)
+            Text(sublabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
+        }
+    }
+}
+
+@Composable
+private fun MiniStat(label: String, value: String, color: Color) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(Modifier.size(6.dp).clip(RoundedCornerShape(2.dp)).background(color))
+        Text(label, style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold, color = color)
     }
 }
 

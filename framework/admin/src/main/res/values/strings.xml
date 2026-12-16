@@ -99,4 +99,5 @@
     <string name="console_module_notifyshortcut">通知栏快捷入口</string>
     <string name="console_module_floatingwindow">悬浮窗口</string>
     <string name="console_module_timeterminal">时间终端</string>
+    <string name="console_home_modules_section">模块</string>
 </resources>

@@ -25,4 +25,7 @@
     <string name="deviceinfo_group_dhizuku">Dhizuku</string>
     <string name="deviceinfo_group_permissions">Permissions</string>
     <string name="deviceinfo_group_console">Console</string>
+    <string name="deviceinfo_battery">Battery</string>
+    <string name="deviceinfo_mem_avail">RAM free</string>
+    <string name="deviceinfo_storage_avail">Storage free</string>
 </resources>

@@ -99,4 +99,5 @@
     <string name="console_module_notifyshortcut">Notification shortcuts</string>
     <string name="console_module_floatingwindow">Floating window</string>
     <string name="console_module_timeterminal">Time Terminal</string>
+    <string name="console_home_modules_section">Modules</string>
 </resources>
