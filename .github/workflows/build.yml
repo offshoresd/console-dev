@@ -22,6 +22,7 @@ jobs:
 
       - name: Decode keystore
         run: |
+          mkdir -p signing
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > signing/console-release.jks
 
       - name: Unit tests
