@@ -59,10 +59,25 @@ fun NotifyShortcutScreen(modifier: Modifier = Modifier) {
     val undoLabel    = stringResource(R.string.notifyshortcut_undo)
     val startError   = stringResource(R.string.notifyshortcut_start_failed)
 
-    // 权限轮询
+    val launchFail = stringResource(R.string.notifyshortcut_app_missing)
+    fun launchApp(pkg: String) {
+        val intent = context.packageManager.getLaunchIntentForPackage(pkg)
+        if (intent == null) {
+            scope.launch { snackbarHostState.showSnackbar(launchFail) }
+            return
+        }
+        try {
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Throwable) {
+            scope.launch { snackbarHostState.showSnackbar(launchFail) }
+        }
+    }
+
+    // 权限 + 通知状态轮询
     LaunchedEffect(Unit) {
         while (true) {
             permission = ShortcutNotificationService.hasNotificationPermission(context)
+            ShortcutNotificationService.refreshRunning(context)
             delay(2000L)
         }
     }
@@ -315,6 +330,7 @@ fun NotifyShortcutScreen(modifier: Modifier = Modifier) {
                             onMoveUp = { move(realIndex, realIndex - 1) },
                             onMoveDown = { move(realIndex, realIndex + 1) },
                             onDelete = { pendingDelete = e },
+                            onLaunch = { launchApp(e.packageName) },
                         )
                     }
                 }
@@ -379,6 +395,7 @@ private fun EntryCard(
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
     onDelete: () -> Unit,
+    onLaunch: () -> Unit,
 ) {
     val accentColor = if (isMain) MaterialTheme.colorScheme.primary
                      else MaterialTheme.colorScheme.secondary
@@ -409,9 +426,10 @@ private fun EntryCard(
                 )
             }
 
-            // 内容区
+            // 内容区（点击直接启动对应应用）
             Column(
-                modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 10.dp),
+                modifier = Modifier.weight(1f).clickable(onClick = onLaunch)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Row(
