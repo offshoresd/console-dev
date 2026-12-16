@@ -107,24 +107,6 @@ sealed interface ConsoleRoute {
 data class ModuleRow(val manifest: ModuleManifest, val state: ModuleState)
 
 @Composable
-fun successColor(): Color {
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    return if (dark) ConsoleTokens.DarkTerminal else ConsoleTokens.LightTerminal
-}
-
-@Composable
-fun warnColor(): Color {
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    return if (dark) ConsoleTokens.WarnDark else ConsoleTokens.WarnLight
-}
-
-@Composable
-fun errorColor(): Color {
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    return if (dark) ConsoleTokens.ErrorDark else ConsoleTokens.ErrorLight
-}
-
-@Composable
 fun stateColor(state: ModuleState): Color = when (state) {
     ModuleState.RUNNING -> successColor()
     ModuleState.DISABLED -> warnColor()
@@ -299,6 +281,7 @@ private fun moduleScreensTitle(moduleId: String): String = when (moduleId) {
     else -> moduleId
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HomeScreen(
     core: ConsoleCore,
@@ -589,36 +572,37 @@ private fun ModuleRingChart(rows: List<ModuleRow>, modifier: Modifier = Modifier
     val running  = rows.count { it.state == ModuleState.RUNNING }
     val stopped  = rows.count { it.state == ModuleState.STOPPED || it.state == ModuleState.ENABLED }
     val disabled = rows.count { it.state == ModuleState.DISABLED }
-    val total    = rows.size.coerceAtLeast(1)
+    val total    = rows.size.coerceAtLeast(1).toFloat()
     val c1 = successColor(); val c2 = MaterialTheme.colorScheme.outlineVariant
     val c3 = warnColor();    val bg = MaterialTheme.colorScheme.surfaceVariant
+    val c1Argb = c1.toArgb()
     androidx.compose.foundation.Canvas(modifier) {
-        val stroke = size.minDimension * 0.14f
+        val w = this.size.width; val h = this.size.height
+        val stroke = this.size.minDimension * 0.14f
         val inset  = stroke / 2f
-        val oval   = androidx.compose.ui.geometry.Rect(inset, inset, size.width - inset, size.height - inset)
-        // 背景圆
-        drawArc(bg, 0f, 360f, false, oval.toRect(), style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+        val oval   = androidx.compose.ui.geometry.Rect(inset, inset, w - inset, h - inset)
+        drawArc(bg, 0f, 360f, false, oval, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
         var angle = -90f
-        fun arc(count: Int, color: Color) {
+        fun arc(count: Int, arcColor: Color) {
             if (count <= 0) return
             val sweep = 360f * count / total
-            drawArc(color, angle, sweep, false, oval.toRect(), style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            drawArc(arcColor, angle, sweep, false, oval,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(stroke,
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round))
             angle += sweep
         }
         arc(running, c1); arc(stopped, c2); arc(disabled, c3)
-        // 中心文字
-        val paint = android.graphics.Paint().apply {
-            textSize = size.minDimension * 0.26f; textAlign = android.graphics.Paint.Align.CENTER
+        val textPaint = android.graphics.Paint().apply {
+            textSize = this@Canvas.size.minDimension * 0.26f
+            textAlign = android.graphics.Paint.Align.CENTER
             isFakeBoldText = true
+            color = c1Argb
         }
         drawContext.canvas.nativeCanvas.drawText(
-            "$running", size.width / 2, size.height / 2 + paint.textSize * 0.35f, paint.apply { color = c1.toArgb() }
+            "$running", w / 2f, h / 2f + textPaint.textSize * 0.35f, textPaint
         )
     }
 }
-
-@Composable
-private fun androidx.compose.ui.geometry.Rect.toRect() = androidx.compose.ui.geometry.Rect(left, top, right, bottom)
 
 // ── 半圆仪表盘 ──────────────────────────────────────────────────────────────
 @Composable
@@ -627,15 +611,21 @@ private fun ArcGauge(value: Float, color: Color, label: String, sublabel: String
     val bg = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
     Box(modifier, contentAlignment = Alignment.Center) {
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-            val stroke = size.minDimension * 0.13f
+            val w = this.size.width; val h = this.size.height
+            val stroke = this.size.minDimension * 0.13f
             val inset  = stroke / 2f
-            val oval   = androidx.compose.ui.geometry.Rect(inset, inset, size.width - inset, size.height - inset)
-            drawArc(bg,    -210f, 240f,                false, oval.toRect(), style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
-            drawArc(color, -210f, 240f * animValue, false, oval.toRect(), style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            val oval   = androidx.compose.ui.geometry.Rect(inset, inset, w - inset, h - inset)
+            drawArc(bg,    -210f, 240f,                false, oval,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+            drawArc(color, -210f, 240f * animValue, false, oval,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(stroke,
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round))
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = color, fontSize = 11.sp)
-            Text(sublabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
+            Text(label, style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold, color = color, fontSize = 11.sp)
+            Text(sublabel, style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
         }
     }
 }
